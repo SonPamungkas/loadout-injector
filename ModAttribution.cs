@@ -17,6 +17,10 @@ namespace LoadoutInjector
         private static string _codeModLabel;
         private static bool _baselineTaken;
         private static Dictionary<string, string> _bundleOwners;
+        internal static void ClearCache()
+        {
+            _bundleOwners = null;
+        }
         internal static void CaptureBaseline(Encyclopedia instance)
         {
             if (_baselineTaken) return;

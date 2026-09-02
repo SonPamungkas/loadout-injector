@@ -36,6 +36,7 @@ namespace LoadoutInjector
         private static bool _schemaChecked;
         private static bool _forceRegen;
         private static readonly HashSet<string> _regenerated = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> _unresolvedWarned = new HashSet<string>(StringComparer.Ordinal);
         internal static bool EncyclopediaReady;
         internal static string GetAircraftName(Aircraft aircraft)
         {
@@ -112,7 +113,7 @@ namespace LoadoutInjector
         private static int _lastDictionaryMountCount = -1;
         private static int _lastDictionaryStationVersion = -1;
         private static Dictionary<string, WeaponMount> _mountIndex;
-        public static void ClearCache()
+        public static void ClearCache(bool resetAttribution = true)
         {
             _mountIndex = null;
             CachedJsonWeapons.Clear();
@@ -120,6 +121,9 @@ namespace LoadoutInjector
             _stationRowsVersion++;
             _lastDictionaryMountCount = -1;
             _lastDictionaryStationVersion = -1;
+            _regenerated.Clear();
+            _unresolvedWarned.Clear();
+            if (resetAttribution) ModAttribution.ClearCache();
             InjectionPipeline.ClearCache();
             LoadoutPresets.AiLoadoutPool.ClearCache();
         }
@@ -150,60 +154,55 @@ namespace LoadoutInjector
             if (!EncyclopediaReady) return;
             WriteDictionary(mounts);
         }
+        private static string CsvEscape(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            if (value.IndexOf('"') < 0 && value.IndexOf(',') < 0 && value.IndexOf('\n') < 0 && value.IndexOf('\r') < 0)
+                return value;
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
         private static void WriteDictionary(List<WeaponMount> mounts)
         {
-            string dictPath = Path.Combine(RootDir, "hardpointdictionary.log");
-            var sb = new StringBuilder(mounts.Count * 96 + 2048);
-            sb.Append("=== Loadout Injector ").Append(LoadoutInjectorPlugin.SchemaVersion)
-              .Append(" - hardpoint dictionary ===\n\n")
-              .Append("owner       which mod shipped the asset, from the loaded asset bundle that contains it\n")
-              .Append("jsonKey     the id saved in mission json. Won't always truthful when owner updates.\n")
-              .Append("displayName the in-game label, from WeaponInfo.weaponName - (AShM2) stands for (AGM-99).\n")
-              .Append("assetName   the current name of the asset. Tracks updates; not portable to vanilla mission json.\n")
-              .Append("ammo        rounds per hardpoint, recounted from the prefab by\n")
-              .Append("note        STALE-KEY = jsonKey disagrees with ammo and assetName, update happened.\n\n")
-              .Append("Paste jsonKey into a weaponstation json's allowedWeapons\n")
-              .Append("except on STALE-KEY rows, where assetName is the accurate spelling. Both resolve either way.\n\n");
-            sb.Append("[A] WEAPON MOUNTS\n")
-              .Append("owner\tjsonKey\tdisplayName\tassetName\tammo\tnote\n");
+            string mountsPath = Path.Combine(RootDir, "hardpointdictionary_mounts.csv");
+            string stationsPath = Path.Combine(RootDir, "hardpointdictionary_stations.csv");
+            var mb = new StringBuilder(mounts.Count * 96 + 256);
+            mb.Append("owner,jsonKey,displayName,assetName,ammo,note_code,note_detail\n");
             foreach (var m in mounts
                 .Where(m => m != null)
                 .OrderBy(m => string.IsNullOrEmpty(m.jsonKey) ? m.name : m.jsonKey, StringComparer.Ordinal))
             {
-                sb.Append(ModAttribution.OwnerOf(m)).Append('\t')
-                  .Append(string.IsNullOrEmpty(m.jsonKey) ? m.name : m.jsonKey).Append('\t')
-                  .Append(string.IsNullOrEmpty(m.mountName) ? "-" : m.mountName).Append('\t')
-                  .Append(m.name).Append('\t')
-                  .Append(m.ammo).Append('\t')
-                  .Append(SuffixNote(m))
+                mb.Append(CsvEscape(ModAttribution.OwnerOf(m))).Append(',')
+                  .Append(CsvEscape(string.IsNullOrEmpty(m.jsonKey) ? m.name : m.jsonKey)).Append(',')
+                  .Append(CsvEscape(string.IsNullOrEmpty(m.mountName) ? "" : m.mountName)).Append(',')
+                  .Append(CsvEscape(m.name)).Append(',')
+                  .Append(m.ammo).Append(',')
+                  .Append(NoteCode(m)).Append(',')
+                  .Append(CsvEscape(NoteDetail(m)))
                   .Append('\n');
             }
-            sb.Append("\n[B] HARDPOINT SETS (weapon stations)\n");
-            if (_stationRows.Count == 0)
+            var sb = new StringBuilder(_stationRows.Count * 96 + 256);
+            sb.Append("aircraft,index,name,symmetryName,hardpointCount,precluding,owner\n");
+            foreach (var r in _stationRows.OrderBy(r => r.Aircraft, StringComparer.Ordinal).ThenBy(r => r.Index))
             {
-                sb.Append("(no aircraft scanned yet - spawn one or open the loadout screen)\n");
-            }
-            else
-            {
-                foreach (var r in _stationRows.OrderBy(r => r.Aircraft, StringComparer.Ordinal).ThenBy(r => r.Index))
-                {
-                    sb.Append(r.Aircraft).Append('\t')
-                      .Append(r.Index).Append('\t')
-                      .Append(string.IsNullOrEmpty(r.Name) ? "-" : r.Name).Append('\t')
-                      .Append(string.IsNullOrEmpty(r.SymmetryName) ? "-" : r.SymmetryName).Append('\t')
-                      .Append(r.HardpointCount).Append('\t')
-                      .Append(string.IsNullOrEmpty(r.Precluding) ? "-" : r.Precluding).Append('\t')
-                      .Append(r.Owner)
-                      .Append('\n');
-                }
+                sb.Append(CsvEscape(r.Aircraft)).Append(',')
+                  .Append(r.Index).Append(',')
+                  .Append(CsvEscape(r.Name)).Append(',')
+                  .Append(CsvEscape(r.SymmetryName)).Append(',')
+                  .Append(r.HardpointCount).Append(',')
+                  .Append(CsvEscape(r.Precluding)).Append(',')
+                  .Append(CsvEscape(r.Owner))
+                  .Append('\n');
             }
             try
             {
                 Directory.CreateDirectory(RootDir);
-                File.WriteAllText(dictPath, sb.ToString());
+                File.WriteAllText(mountsPath, mb.ToString());
+                File.WriteAllText(stationsPath, sb.ToString());
+                string legacyPath = Path.Combine(RootDir, "hardpointdictionary.log");
+                if (File.Exists(legacyPath)) File.Delete(legacyPath);
                 if (LoadoutInjectorPlugin.Cfg_DebugLogging?.Value == true)
                     LoadoutInjectorPlugin.ModLogger.LogInfo(
-                        $"[JsonInjector] Dictionary written to {dictPath}: {mounts.Count} mounts, {_stationRows.Count} stations.");
+                        $"[JsonInjector] Dictionary written to {RootDir}: {mounts.Count} mounts, {_stationRows.Count} stations.");
             }
             catch (Exception ex)
             {
@@ -239,15 +238,22 @@ namespace LoadoutInjector
             if (fromKey < 0 || fromKey == m.ammo) return jsonKey;
             return TrailingCount(m.name) == m.ammo ? m.name : jsonKey;
         }
-        private static string SuffixNote(WeaponMount m)
+        private static string NoteCode(WeaponMount m)
         {
             if (m == null || m.ammo <= 0) return "";
             string jsonKey = !string.IsNullOrEmpty(m.jsonKey) ? m.jsonKey : m.name;
             int fromKey = TrailingCount(jsonKey);
             if (fromKey < 0 || fromKey == m.ammo) return "";
-            if (TrailingCount(m.name) == m.ammo)
-                return $"STALE-KEY(jsonKey says {fromKey}, real {m.ammo} - using assetName)";
-            return $"CHECK(suffix is not a round count; ammo {m.ammo} is authoritative)";
+            return TrailingCount(m.name) == m.ammo ? "STALE-KEY" : "CHECK";
+        }
+        private static string NoteDetail(WeaponMount m)
+        {
+            string code = NoteCode(m);
+            if (code.Length == 0) return "";
+            string jsonKey = !string.IsNullOrEmpty(m.jsonKey) ? m.jsonKey : m.name;
+            if (code == "STALE-KEY")
+                return $"jsonKey says {TrailingCount(jsonKey)}, real {m.ammo} - using assetName";
+            return $"suffix is not a round count; ammo {m.ammo} is authoritative";
         }
         internal static WeaponMount ResolveMount(string name)
         {
@@ -258,7 +264,7 @@ namespace LoadoutInjector
                 return found;
             if (Encyclopedia.WeaponLookup != null && Encyclopedia.WeaponLookup.TryGetValue(name, out var encyMount))
                 return encyMount;
-            return null;
+            return Resources.Load<WeaponMount>(name);
         }
         private static void EnsureSchemaChecked()
         {
@@ -348,7 +354,7 @@ namespace LoadoutInjector
                             {
                                 if (!newOptions.Contains(mount)) newOptions.Add(mount);
                             }
-                            else if (LoadoutInjectorPlugin.Cfg_DebugLogging?.Value == true)
+                            else if (_unresolvedWarned.Add(wName))
                             {
                                 LoadoutInjectorPlugin.ModLogger.LogWarning($"[JsonInjector] Could not resolve mount '{wName}' in {jsonPath}");
                             }
@@ -454,6 +460,15 @@ namespace LoadoutInjector
             }
         }
     }
+    [HarmonyPatch(typeof(MissionManager), "StartMission")]
+    internal static class Patch_MissionManager_StartMission_Reload
+    {
+        static void Prefix()
+        {
+            try { JsonLoadoutInjector.ClearCache(resetAttribution: false); }
+            catch (Exception ex) { LoadoutInjectorPlugin.ModLogger.LogError("[JsonInjector] StartMission patch failed: " + ex); }
+        }
+    }
     [HarmonyPatch(typeof(GameManager), "SetupGame")]
     internal static class Patch_GameManager_SetupGame_Dictionary
     {
@@ -528,6 +543,19 @@ namespace LoadoutInjector
         {
             try { JsonLoadoutInjector.Inject(__instance); }
             catch (Exception ex) { LoadoutInjectorPlugin.ModLogger.LogError("[JsonInjector] WeaponManager InitializeWeaponManager patch failed: " + ex); }
+        }
+    }
+    [HarmonyPatch(typeof(LoadoutSelector), "AssignAircraft")]
+    internal static class Patch_LoadoutSelector_AssignAircraft_JsonInject
+    {
+        static void Prefix(Aircraft aircraft)
+        {
+            try
+            {
+                if (aircraft != null && aircraft.weaponManager != null)
+                    JsonLoadoutInjector.Inject(aircraft.weaponManager);
+            }
+            catch (Exception ex) { LoadoutInjectorPlugin.ModLogger.LogError("[JsonInjector] LoadoutSelector AssignAircraft patch failed: " + ex); }
         }
     }
     [HarmonyPatch(typeof(AircraftParameters), "GetRandomStandardLoadout")]
