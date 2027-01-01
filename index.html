@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Nuclear Option Loadout Interface</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+
+		html, body {
+			height: 100%;
+			min-height: 100vh;
+			width: 100%;
+			margin: 0;
+			padding: 0;
+			color-scheme: dark;
+			background-color: #101511;
+			background-image: radial-gradient(ellipse at 50% 0%, #1d2920 0%, #131914 58%, #0e130f 100%);
+			background-attachment: fixed;
+			color: #ffffff;
+			font-family: "Share Tech Mono", "JetBrains Mono", ui-monospace, monospace;
+			overflow: hidden;
+			-webkit-font-smoothing: antialiased;
+		}
+
+		.font-code {
+			font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+		}
+
+		body::before {
+			content: "";
+			position: fixed;
+			inset: 0;
+			pointer-events: none;
+			z-index: 90;
+			background: repeating-linear-gradient(
+				to bottom,
+				rgba(255, 255, 255, 0.012) 0px,
+				rgba(255, 255, 255, 0.012) 1px,
+				rgba(0, 0, 0, 0) 1px,
+				rgba(0, 0, 0, 0) 4px
+			);
+		}
+
+		.hud-panel {
+			background-color: rgba(22, 29, 23, 0.96);
+			border: 1px solid #2e3d31;
+		}
+
+		.hud-bracket {
+			position: relative;
+		}
+		.hud-bracket::before,
+		.hud-bracket::after {
+			content: "";
+			position: absolute;
+			width: 10px;
+			height: 10px;
+			pointer-events: none;
+		}
+		.hud-bracket::before {
+			top: -1px;
+			left: -1px;
+			border-top: 2px solid #4ade80;
+			border-left: 2px solid #4ade80;
+		}
+		.hud-bracket::after {
+			bottom: -1px;
+			right: -1px;
+			border-bottom: 2px solid #fbbf24;
+			border-right: 2px solid #fbbf24;
+		}
+
+		.t-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 0.375rem;
+			padding: 0.375rem 0.625rem;
+			font-size: 0.7rem;
+			line-height: 1;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			background-color: #1d261f;
+			color: #ffffff;
+			border: 1px solid #3c5040;
+			border-radius: 2px;
+			cursor: pointer;
+			transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+		}
+		.t-btn:hover:not(:disabled) {
+			background-color: #29382c;
+			color: #ffffff;
+			border-color: #38bdf8;
+		}
+		.t-btn:disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+		.t-btn-green {
+			background-color: #143322;
+			color: #4ade80;
+			border-color: #4ade80;
+		}
+		.t-btn-green:hover:not(:disabled) {
+			background-color: #4ade80;
+			color: #0b140d;
+		}
+		.t-btn-amber {
+			background-color: #33260e;
+			color: #fbbf24;
+			border-color: #fbbf24;
+		}
+		.t-btn-amber:hover:not(:disabled) {
+			background-color: #fbbf24;
+			color: #140f05;
+		}
+		.t-btn-red {
+			background-color: #331616;
+			color: #f87171;
+			border-color: #ef4444;
+		}
+		.t-btn-red:hover:not(:disabled) {
+			background-color: #ef4444;
+			color: #ffffff;
+			border-color: #f87171;
+		}
+
+		.t-input {
+			background-color: #121813;
+			color: #ffffff;
+			border: 1px solid #3c5040;
+			border-radius: 2px;
+			font-size: 0.75rem;
+			font-family: "Share Tech Mono", "JetBrains Mono", monospace;
+			outline: none;
+		}
+		.t-input::placeholder {
+			color: #7d9280;
+		}
+		.t-input:focus {
+			border-color: #38bdf8;
+			box-shadow: 0 0 0 1px #38bdf8;
+		}
+
+		input[type="range"] {
+			-webkit-appearance: none;
+			appearance: none;
+			height: 6px;
+			background: #243026;
+			border: 1px solid #3c5040;
+			border-radius: 2px;
+			outline: none;
+		}
+		input[type="range"]::-webkit-slider-thumb {
+			-webkit-appearance: none;
+			appearance: none;
+			width: 16px;
+			height: 16px;
+			background: #fbbf24;
+			border: 1px solid #101511;
+			border-radius: 2px;
+			cursor: pointer;
+		}
+		input[type="range"]::-moz-range-thumb {
+			width: 16px;
+			height: 16px;
+			background: #fbbf24;
+			border: 1px solid #101511;
+			border-radius: 2px;
+			cursor: pointer;
+		}
+
+		.pip {
+			display: inline-block;
+			width: 7px;
+			height: 7px;
+			border-radius: 9999px;
+			flex-shrink: 0;
+		}
+		.pip-green { background-color: #4ade80; box-shadow: 0 0 6px #4ade80; }
+		.pip-amber { background-color: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
+
+		::-webkit-scrollbar { width: 7px; height: 7px; }
+		::-webkit-scrollbar-corner { background: #121813; }
+		::-webkit-scrollbar-track { background: #121813; }
+		::-webkit-scrollbar-thumb { background: #2e3d31; border: 1px solid #3c5040; }
+		::-webkit-scrollbar-thumb:hover { background: #4ade80; }
+
+		.no-scrollbar::-webkit-scrollbar { display: none; }
+		.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+		.tab-pane:not(.tab-active) {
+			display: none !important;
+		}
+
+		#workspaceSidebar {
+			transition: transform 200ms ease;
+		}
+		@media (max-width: 767px) {
+			#workspaceSidebar {
+				background-color: #141b15;
+			}
+			#workspaceSidebar.drawer-closed {
+				transform: translateX(-100%);
+			}
+		}
+
+		.drop-active::after {
+			content: "RELEASE TO INGEST .ZIP / .RAR ARCHIVE";
+			position: fixed;
+			inset: 12px;
+			z-index: 95;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background-color: rgba(16, 21, 17, 0.92);
+			border: 2px dashed #fbbf24;
+			color: #ffffff;
+			font-size: 1.125rem;
+			letter-spacing: 0.15em;
+			pointer-events: none;
+		}
+	</style>
+</head>
+<body class="flex flex-col min-h-screen h-screen w-full bg-[#101511] text-white overflow-hidden">
+
+	<input id="archiveFileInput" type="file" accept=".zip,.rar" class="hidden" />
+
+	<header class="shrink-0 hud-panel border-x-0 border-t-0 px-2 sm:px-4 py-1.5 md:py-0 min-h-[48px] md:h-12 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-2 z-50">
+		<div class="flex items-center justify-between md:justify-start gap-1.5 min-w-0">
+			<div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+				<button id="btnMobileDrawer" class="hidden md:hidden t-btn px-2 py-1 min-h-[30px] shrink-0 whitespace-nowrap" title="Toggle Airframes Drawer">
+					<span>&#9776;</span>
+					<span class="text-[10px]"><span class="hidden sm:inline">AIRFRAMES </span>[<span id="mobileAirframeCount" class="text-[#38bdf8]">0</span>]</span>
+				</button>
+
+				<div class="w-6 h-6 sm:w-7 sm:h-7 rounded-sm border border-[#4ade80] bg-[#143322] flex items-center justify-center shrink-0">
+					<svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#4ade80]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+						<path d="M12 2L4 7v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V7l-8-5z" />
+						<path d="M12 7v10M7 12h10" />
+					</svg>
+				</div>
+
+				<div class="min-w-0 leading-tight">
+					<div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+						<span class="text-xs sm:text-sm tracking-widest text-white uppercase truncate"><span class="sm:hidden">NO // LOADOUT</span><span class="hidden sm:inline">NO // LOADOUT INTERFACE</span></span>
+						<span class="hidden xl:inline shrink-0 whitespace-nowrap text-[9px] tracking-wider px-1.5 py-0.5 border border-[#38bdf8] bg-[#0e2636] text-[#38bdf8]">REV 0.35</span>
+					</div>
+					<div class="flex items-center gap-1.5 text-[10px] text-[#b4c4b6] truncate">
+						<span class="pip pip-amber" id="sourcePip"></span>
+						<span id="sourceStatusLabel" class="truncate">STANDBY // AWAITING ARCHIVE UPLINK</span>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div id="headerSearchWrap" class="hidden items-center w-full md:w-40 lg:w-52 xl:w-64 shrink-0 order-3 md:order-2">
+			<div class="relative w-full">
+				<svg class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#38bdf8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+					<circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+				</svg>
+				<input id="globalSearchInput" type="text" placeholder="SCAN AIRFRAME / ORDNANCE..." class="t-input w-full h-7 pl-8 pr-2 text-[11px] leading-none" />
+			</div>
+		</div>
+
+		<div id="headerControlsWrap" class="hidden items-center justify-between sm:justify-end gap-1 sm:gap-1.5 shrink-0 order-2 md:order-3">
+			<button id="btnIngestArchive" class="t-btn t-btn-amber whitespace-nowrap shrink-0 px-2 py-1 min-h-[28px] md:min-h-0" title="Ingest preset-loadout .zip or .rar archive">
+				<span class="pip pip-amber"></span>
+				<span class="lg:hidden">INGEST</span>
+				<span class="hidden lg:inline">INGEST ARCHIVE (.ZIP / .RAR)</span>
+			</button>
+
+			<div class="h-4 w-px bg-[#2e3d31] mx-0.5 hidden md:block shrink-0"></div>
+
+			<div class="flex items-center gap-1 shrink-0">
+				<button id="btnUndo" disabled class="t-btn w-7 h-7 md:w-auto md:h-auto p-0 md:px-2.5 md:py-1.5 shrink-0 whitespace-nowrap" title="Undo (Ctrl+Z)">&#8630;</button>
+				<button id="btnRedo" disabled class="t-btn w-7 h-7 md:w-auto md:h-auto p-0 md:px-2.5 md:py-1.5 shrink-0 whitespace-nowrap" title="Redo (Ctrl+Y)">&#8631;</button>
+
+				<button id="btnReviewDiff" class="t-btn px-2 py-1 min-h-[28px] md:min-h-0 shrink-0 whitespace-nowrap" title="Modified Files Manifest">
+					<span class="pip pip-green" id="modifiedDot"></span>
+					<span id="modifiedCountBadge">0</span>
+					<span class="hidden sm:inline text-[#b4c4b6]"> DELTA</span>
+				</button>
+
+				<button id="btnExportZip" disabled class="t-btn t-btn-green font-semibold px-2 py-1 min-h-[28px] md:min-h-0 shrink-0 whitespace-nowrap">
+					<span class="sm:hidden">EXPORT</span>
+					<span class="hidden sm:inline">EXPORT .ZIP</span>
+				</button>
+			</div>
+		</div>
+	</header>
+
+	<div id="dropZone" class="flex-1 flex min-h-0 min-w-0 overflow-hidden relative">
+
+		<div id="emptyState" class="fixed inset-0 pt-12 z-40 w-full flex items-center justify-center p-4 bg-[#101511] overflow-y-auto">
+			<div class="hud-panel hud-bracket w-full max-w-lg p-6 sm:p-8 text-center flex flex-col items-center gap-5">
+				<div class="inline-flex items-center gap-2 px-3 py-1 border border-[#38bdf8] bg-[#0e2636] text-[10px] tracking-widest text-[#38bdf8] uppercase">
+					<span class="pip pip-green"></span>
+					<span>NO // LOADOUT INTERFACE</span>
+				</div>
+
+				<h1 class="text-xl sm:text-2xl tracking-widest text-white uppercase">
+					ESTABLISH <span class="text-[#fbbf24]">DATA UPLINK</span>
+				</h1>
+
+				<p class="text-xs sm:text-sm text-[#d8e2d8] leading-relaxed max-w-md">
+					Drop your .zip or .rar archive containing preset-loadout folder...
+				</p>
+
+				<button id="btnEmptyIngest" class="t-btn t-btn-amber px-5 py-3 text-xs tracking-widest">
+					<span class="pip pip-amber"></span>
+					<span>INGEST ARCHIVE (.ZIP / .RAR)</span>
+				</button>
+			</div>
+		</div>
+
+		<div id="mobileDrawerBackdrop" class="hidden fixed inset-0 z-[55] bg-[#0a0e0b]/85 md:hidden"></div>
+
+		<aside id="workspaceSidebar" class="hidden drawer-closed fixed md:static inset-y-0 left-0 z-[60] md:z-auto w-72 max-w-[85vw] md:w-64 shrink-0 bg-[#141b15] hud-panel border-y-0 border-l-0 flex flex-col min-h-0">
+			<div class="px-2.5 py-2 border-b border-[#2e3d31] flex items-center justify-between gap-2 bg-[#1a231c]">
+				<span class="text-[11px] tracking-widest text-[#d8e2d8] uppercase whitespace-nowrap">
+					AIRFRAMES [<span id="aircraftCount" class="text-[#38bdf8]">0</span>]
+				</span>
+				<div class="flex items-center gap-1.5">
+					<select id="aircraftOwnerFilter" class="t-input px-1.5 py-1 text-[10px] uppercase">
+						<option value="all">ALL</option>
+						<option value="vanilla">VAN</option>
+						<option value="mod">MOD</option>
+					</select>
+					<button id="btnCloseMobileDrawer" class="md:hidden t-btn px-2 py-1 text-[10px]" title="Close Drawer">&times;</button>
+				</div>
+			</div>
+			<div id="aircraftList" class="flex-1 overflow-y-auto p-1.5 space-y-1"></div>
+		</aside>
+
+		<main id="workspaceMain" class="hidden flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+			<div class="h-10 shrink-0 hud-panel border-x-0 border-t-0 px-2 sm:px-3 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+				<div class="flex items-center gap-1 h-full shrink-0">
+					<button data-tab="stations" class="tab-btn h-full px-3 text-[11px] tracking-wider uppercase border-b-2 border-[#fbbf24] text-white flex items-center gap-1.5 whitespace-nowrap shrink-0 leading-none">
+						<span>HARDPOINT MATRIX</span>
+						<span class="text-[9px] px-1 border border-[#38bdf8]/60 text-[#38bdf8]">JSON</span>
+					</button>
+					<button data-tab="presets" class="tab-btn h-full px-3 text-[11px] tracking-wider uppercase border-b-2 border-transparent text-[#94a896] hover:text-white flex items-center gap-1.5 whitespace-nowrap shrink-0 leading-none">
+						<span>MISSION LOADOUTS</span>
+						<span class="text-[9px] px-1 border border-[#2e3d31] text-[#94a896]">.preset</span>
+					</button>
+					<button data-tab="dictionary" class="tab-btn h-full px-3 text-[11px] tracking-wider uppercase border-b-2 border-transparent text-[#94a896] hover:text-white flex items-center gap-1.5 whitespace-nowrap shrink-0 leading-none">
+						<span>ORDNANCE REGISTRY</span>
+						<span class="text-[9px] px-1 border border-[#2e3d31] text-[#94a896]">CSV</span>
+					</button>
+				</div>
+				<div class="text-[10px] tracking-widest text-[#38bdf8] uppercase truncate hidden lg:block shrink-0" id="activeAircraftHeader"></div>
+			</div>
+
+			<section id="tab-stations" class="tab-pane tab-active flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+				<div id="stationStrip" class="shrink-0 bg-[#141b15] border-b border-[#2e3d31] px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto md:flex-wrap"></div>
+
+				<div id="stationWarnings" class="hidden shrink-0 px-3 py-1.5 bg-[#3b1515] border-b border-[#ef4444] flex flex-col gap-1 text-[11px]"></div>
+
+				<div class="flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-0 min-w-0 overflow-y-auto lg:overflow-hidden">
+					<div class="lg:col-span-5 flex flex-col min-h-[260px] lg:min-h-0 min-w-0 border-b lg:border-b-0 lg:border-r border-[#2e3d31]">
+						<div class="p-2 bg-[#1a231c] border-b border-[#2e3d31] flex items-center justify-between gap-1.5 flex-wrap">
+							<div class="min-w-0">
+								<div class="text-xs tracking-wide text-white truncate" id="selectedStationTitle">Select Station</div>
+								<div class="text-[10px] text-[#94a896] truncate" id="selectedStationMeta"></div>
+							</div>
+							<div class="flex items-center gap-1.5 flex-wrap">
+								<button id="btnToggleJsonMobile" class="lg:hidden t-btn h-7 inline-flex items-center justify-center px-2 text-[10px] leading-none whitespace-nowrap">JSON</button>
+								<button id="btnCopyStation" class="t-btn t-btn-amber h-7 inline-flex items-center justify-center px-2 text-[10px] leading-none whitespace-nowrap">Copy Station To...</button>
+								<button id="btnSelectAllFiltered" class="t-btn t-btn-green h-7 inline-flex items-center justify-center px-2 text-[10px] leading-none whitespace-nowrap">+ Filtered</button>
+								<button id="btnClearStation" class="t-btn t-btn-red h-7 inline-flex items-center justify-center px-2 text-[10px] leading-none whitespace-nowrap">Clear</button>
+							</div>
+						</div>
+
+						<div id="allowedWeaponsList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
+
+						<div id="liveJsonContainer" class="hidden lg:flex h-44 shrink-0 border-t border-[#2e3d31] bg-[#111712] flex-col">
+							<div class="px-2.5 py-1 border-b border-[#2e3d31] flex items-center justify-between text-[10px] tracking-wider text-[#94a896] uppercase">
+								<span>LIVE JSON // 4-SPACE</span>
+								<button id="btnCopyJson" class="text-[#38bdf8] hover:text-[#fbbf24] transition">COPY</button>
+							</div>
+							<pre id="liveJsonPreview" class="flex-1 overflow-auto p-2.5 text-[11px] font-code text-white select-text"></pre>
+						</div>
+					</div>
+
+					<div class="lg:col-span-7 flex flex-col min-h-[320px] lg:min-h-0 min-w-0">
+						<div class="p-2 bg-[#1a231c] border-b border-[#2e3d31] flex flex-wrap items-center gap-1.5">
+							<input id="dictSearchInput" type="text" placeholder="Filter displayName, jsonKey, assetName..." class="t-input h-7 flex-1 min-w-[140px] px-2.5 text-[11px] leading-none" />
+							<select id="dictOwnerFilter" class="t-input h-7 px-2 text-[10px] leading-none uppercase inline-flex items-center">
+								<option value="all">OWNER: ALL</option>
+								<option value="vanilla">VANILLA</option>
+								<option value="mod">MODDED</option>
+							</select>
+							<select id="dictNoteFilter" class="t-input h-7 px-2 text-[10px] leading-none uppercase inline-flex items-center">
+								<option value="all">STATUS: ALL</option>
+								<option value="cargo">CARGO</option>
+							</select>
+						</div>
+						<div class="flex-1 overflow-x-auto overflow-y-auto min-w-0">
+							<table class="w-full text-left border-collapse min-w-[440px]">
+								<thead class="sticky top-0 bg-[#1a231c] border-b border-[#2e3d31] text-[10px] tracking-wider uppercase text-[#b4c4b6] z-[2]">
+									<tr>
+										<th class="py-2 px-2.5 w-9 text-center">ON</th>
+										<th class="py-2 px-2">DISPLAY / JSONKEY</th>
+										<th class="py-2 px-2 w-14 text-right">AMMO</th>
+										<th class="py-2 px-2 hidden xl:table-cell">OWNER</th>
+										<th class="py-2 px-2 w-24 text-center">STATUS</th>
+										<th class="py-2 px-2 w-16 text-center">EVENT</th>
+									</tr>
+								</thead>
+								<tbody id="dictPickerBody" class="divide-y divide-[#2e3d31]/60 text-xs"></tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section id="tab-presets" class="tab-pane flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-0 min-w-0 overflow-hidden">
+				<div id="presetListPane" class="flex-1 lg:flex-none lg:col-span-4 lg:border-r border-[#2e3d31] flex flex-col min-h-0 min-w-0 bg-[#141b15]">
+					<div class="p-2.5 border-b border-[#2e3d31] flex items-center justify-between gap-2">
+						<span class="text-[11px] tracking-widest text-[#d8e2d8] uppercase">SAVED LOADOUTS</span>
+						<button id="btnNewPreset" class="t-btn t-btn-amber py-1.5 px-2.5 text-[10px] whitespace-nowrap">+ NEW LOADOUT</button>
+					</div>
+					<div id="presetList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
+				</div>
+
+				<div id="presetEditorPane" class="hidden lg:flex lg:col-span-8 flex-col min-h-0 min-w-0 overflow-hidden">
+					<div id="presetEditorEmpty" class="flex-1 flex items-center justify-center text-xs text-[#94a896] p-6 uppercase tracking-wider text-center">
+						Select a loadout or create a new .preset entry
+					</div>
+					<div id="presetEditorPanel" class="hidden flex-1 flex flex-col min-h-0 min-w-0 overflow-y-auto p-3 sm:p-4 gap-4">
+						<button id="btnPresetBackMobile" class="lg:hidden t-btn self-start px-3 py-2 text-[11px] whitespace-nowrap">
+							&larr; BACK TO LOADOUTS
+						</button>
+
+						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#2e3d31] pb-3 min-w-0">
+							<div class="min-w-0">
+								<h3 class="text-base tracking-wider text-white uppercase truncate" id="presetEditorTitle"></h3>
+								<div class="flex items-center flex-wrap gap-2 mt-1" id="presetEditorBadges"></div>
+							</div>
+							<div class="flex items-center flex-wrap gap-1.5 shrink-0">
+								<button id="btnDuplicatePreset" class="t-btn min-h-[38px] lg:min-h-0">CLONE</button>
+								<button id="btnRenamePreset" class="t-btn min-h-[38px] lg:min-h-0">RENAME</button>
+								<button id="btnDeletePreset" class="t-btn t-btn-red min-h-[38px] lg:min-h-0">DELETE</button>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 hud-panel hud-bracket p-3 min-w-0">
+							<div>
+								<label class="text-[10px] tracking-wider text-[#b4c4b6] flex justify-between mb-1.5 uppercase">
+									<span>FUEL RATIO</span>
+									<span class="text-[#fbbf24]" id="presetFuelValue">100%</span>
+								</label>
+								<input id="presetFuelSlider" type="range" min="0.05" max="1" step="0.05" value="1" class="w-full" />
+							</div>
+							<div>
+								<label class="text-[10px] tracking-wider text-[#b4c4b6] block mb-1.5 uppercase">LIVERY KEY</label>
+								<input id="presetLiveryInput" type="text" placeholder="(default)" class="t-input w-full px-2.5 py-1.5" />
+							</div>
+						</div>
+
+						<div class="hud-panel hud-bracket min-w-0 shrink-0">
+							<div class="px-3 py-2 border-b border-[#2e3d31] text-[10px] tracking-widest text-[#38bdf8] uppercase">
+								HARDPOINT ASSIGNMENT // FILTERED TO STATION WHITELIST
+							</div>
+							<div id="presetStationsGrid" class="divide-y divide-[#2e3d31]/60 p-2 space-y-1"></div>
+						</div>
+
+						<div class="hud-panel hud-bracket min-w-0 shrink-0">
+							<div class="px-3 py-2 border-b border-[#2e3d31] flex flex-wrap items-center justify-between gap-2">
+								<span class="text-[10px] tracking-widest text-[#fb923c] uppercase">CARGO MANIFEST // UNITCARGO</span>
+								<span class="text-[10px] text-[#94a896]">CLICK A UNIT TO REMOVE IT</span>
+							</div>
+							<div id="presetCargoList" class="p-3 space-y-4 text-xs"></div>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section id="tab-dictionary" class="tab-pane flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+				<div class="p-2 bg-[#1a231c] border-b border-[#2e3d31] flex flex-wrap items-center justify-between gap-1.5 shrink-0">
+					<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+						<button id="btnDictMounts" class="t-btn t-btn-amber h-7 inline-flex items-center justify-center px-2.5 text-[10px] leading-none whitespace-nowrap"><span>MOUNTS CSV (<span id="mountsCsvCount">0</span>)</span></button>
+						<button id="btnDictStations" class="t-btn h-7 inline-flex items-center justify-center px-2.5 text-[10px] leading-none whitespace-nowrap"><span>STATIONS CSV (<span id="stationsCsvCount">0</span>)</span></button>
+					</div>
+					<input id="browserSearchInput" type="text" placeholder="Scan registry records..." class="t-input h-7 w-full sm:w-64 px-2.5 text-[11px] leading-none" />
+				</div>
+				<div class="flex-1 overflow-x-auto overflow-y-auto min-w-0">
+					<table class="w-full text-left border-collapse text-xs min-w-[560px]">
+						<thead id="browserTableHead" class="sticky top-0 bg-[#1a231c] border-b border-[#2e3d31] text-[10px] tracking-wider uppercase text-[#b4c4b6] z-[2]"></thead>
+						<tbody id="browserTableBody" class="divide-y divide-[#2e3d31]/60"></tbody>
+					</table>
+				</div>
+			</section>
+		</main>
+	</div>
+
+	<div id="modalCopyStation" class="hidden fixed inset-0 z-[100] bg-[#0a0e0b]/80 flex items-center justify-center p-4">
+		<div class="hud-panel hud-bracket w-full max-w-md p-4 flex flex-col gap-3 max-h-[85vh]">
+			<div class="flex items-center justify-between border-b border-[#2e3d31] pb-2">
+				<h3 class="text-sm tracking-widest text-[#fbbf24] uppercase">COPY STATION WHITELIST TO...</h3>
+				<button data-close class="t-btn px-2 py-1 text-[10px]">&times;</button>
+			</div>
+			<div class="text-[11px] text-[#d8e2d8]" id="copyStationSourceLabel"></div>
+			<div id="copyStationTargets" class="flex-1 overflow-y-auto space-y-1 pr-1 min-h-[120px]"></div>
+			<div class="flex items-center justify-end gap-2 pt-2 border-t border-[#2e3d31]">
+				<button data-close class="t-btn">CANCEL</button>
+				<button id="btnConfirmCopyModal" class="t-btn t-btn-amber">APPLY COPY</button>
+			</div>
+		</div>
+	</div>
+
+	<div id="modalDiffManifest" class="hidden fixed inset-0 z-[100] bg-[#0a0e0b]/80 flex items-center justify-center p-4">
+		<div class="hud-panel hud-bracket w-full max-w-lg p-4 flex flex-col gap-3 max-h-[85vh]">
+			<div class="flex items-center justify-between border-b border-[#2e3d31] pb-2">
+				<h3 class="text-sm tracking-widest text-white uppercase">MODIFIED FILES MANIFEST</h3>
+				<button data-close class="t-btn px-2 py-1 text-[10px]">&times;</button>
+			</div>
+			<div id="diffManifestList" class="flex-1 overflow-y-auto space-y-1 text-[11px] font-code min-h-[100px]"></div>
+			<div class="flex items-center justify-end gap-2 pt-2 border-t border-[#2e3d31]">
+				<button data-close class="t-btn">CLOSE</button>
+				<button id="btnConfirmExportZip" class="t-btn t-btn-green">EXPORT .ZIP</button>
+			</div>
+		</div>
+	</div>
+
+	<div id="modalTextPrompt" class="hidden fixed inset-0 z-[100] bg-[#0a0e0b]/80 flex items-center justify-center p-4">
+		<div class="hud-panel hud-bracket w-full max-w-sm p-4 flex flex-col gap-3">
+			<div class="flex items-center justify-between border-b border-[#2e3d31] pb-2">
+				<h3 class="text-sm tracking-widest text-[#fbbf24] uppercase" id="promptModalTitle">INPUT</h3>
+				<button data-close class="t-btn px-2 py-1 text-[10px]">&times;</button>
+			</div>
+			<label class="text-[11px] text-[#d8e2d8]" id="promptModalLabel"></label>
+			<input id="promptModalInput" type="text" class="t-input w-full px-2.5 py-2" />
+			<div class="flex items-center justify-end gap-2 pt-2 border-t border-[#2e3d31]">
+				<button data-close class="t-btn">CANCEL</button>
+				<button id="btnConfirmPromptModal" class="t-btn t-btn-amber">CONFIRM</button>
+			</div>
+		</div>
+	</div>
+
+	<div id="toastContainer" class="fixed bottom-3 right-3 z-[100] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+
+	<script>
+		const root = 'preset-loadout/';
+
+		const maxHistory = 40;
+
+		const snapshotKeys = ['aircraft', 'eventOverrides', 'selectedAircraft', 'selectedStationIdx', 'selectedPreset'];
+
+		const palette = {
+			green: 'border-[#4ade80] bg-[#143322] text-[#4ade80]',
+			amber: 'border-[#fbbf24] bg-[#33260e] text-[#fbbf24]',
+			sky: 'border-[#38bdf8] bg-[#0e2636] text-[#38bdf8]',
+			orange: 'border-[#fb923c] bg-[#331e0e] text-[#fb923c]',
+			muted: 'border-[#2e3d31] text-[#94a896]'
+		};
+
+		const smallTag = 'inline-block leading-none py-0.5 shrink-0 text-[9px] px-1';
+
+		const cargoTag = tag('CARGO', 'orange', smallTag);
+
+		const cargoChoice = {};
+
+		const state = { ...createData(), activeTab: 'stations', dictView: 'mounts' };
+
+		let fuelEditing = false;
+
+		function createData()
+		{
+			return {
+				rawFiles: {},
+				mounts: [],
+				mountByKey: {},
+				units: [],
+				unitByKey: {},
+				stationsCsv: [],
+				stationMeta: {},
+				eventOverrides: { lockToEvent: [], unlockFromEvent: [] },
+				hasEventFile: false,
+				aircraft: {},
+				modifiedFiles: new Map(),
+				selectedAircraft: null,
+				selectedStationIdx: null,
+				selectedPreset: null,
+				undoStack: [],
+				redoStack: []
+			};
+		}
+
+		function $(id)
+		{
+			return document.getElementById(id);
+		}
+
+		function escHtml(value)
+		{
+			return String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+		}
+
+		function tag(text, color, size = 'text-[9px] px-1')
+		{
+			return `<span class="${size} border ${palette[color]}">${escHtml(text)}</span>`;
+		}
+
+		function asArray(value)
+		{
+			return Array.isArray(value) ? value : [];
+		}
+
+		function debounce(action)
+		{
+			let timer = null;
+			return () =>
+			{
+				clearTimeout(timer);
+				timer = setTimeout(action, 60);
+			};
+		}
+
+		function getQuery(id)
+		{
+			return $(id).value.trim().toLowerCase();
+		}
+
+		function matches(query, ...values)
+		{
+			return values.some(value => (value || '').toLowerCase().includes(query));
+		}
+
+		function showToast(message, type = 'info')
+		{
+			const colors = { error: 'border-[#ef4444] text-[#f87171]', warn: 'border-[#fbbf24] text-[#fbbf24]', info: 'border-[#4ade80] text-white' };
+			const toast = document.createElement('div');
+			toast.className = `pointer-events-auto bg-[#1a231c] border ${colors[type]} px-3 py-2 text-[11px] tracking-wide shadow-lg`;
+			toast.textContent = message;
+			$('toastContainer').appendChild(toast);
+			setTimeout(() => toast.remove(), (type === 'error') ? 5500 : 3200);
+		}
+
+		function currentAircraft()
+		{
+			return state.aircraft[state.selectedAircraft] ?? null;
+		}
+
+		function currentStation()
+		{
+			return currentAircraft()?.stations[state.selectedStationIdx] ?? null;
+		}
+
+		function currentPreset()
+		{
+			return currentAircraft()?.presets[state.selectedPreset] ?? null;
+		}
+
+		function selectFirst(acName)
+		{
+			const ac = state.aircraft[acName];
+			state.selectedAircraft = acName;
+			state.selectedStationIdx = Object.keys(ac.stations)[0] ?? null;
+			state.selectedPreset = Object.keys(ac.presets).sort()[0] ?? null;
+		}
+
+		function takeSnapshot()
+		{
+			const snapshot = { modifiedFiles: [...state.modifiedFiles] };
+			snapshotKeys.forEach(key => snapshot[key] = state[key]);
+			return JSON.stringify(snapshot);
+		}
+
+		function pushHistory()
+		{
+			state.undoStack.push(takeSnapshot());
+			if (state.undoStack.length > maxHistory)
+			{
+				state.undoStack.shift();
+			}
+			state.redoStack = [];
+			updateHistoryButtons();
+		}
+
+		function stepHistory(from, to, message)
+		{
+			if (from.length === 0)
+			{
+				return;
+			}
+			to.push(takeSnapshot());
+			const snapshot = JSON.parse(from.pop());
+			Object.assign(state, snapshot, { modifiedFiles: new Map(snapshot.modifiedFiles) });
+			updateHistoryButtons();
+			renderAll();
+			showToast(message);
+		}
+
+		function updateHistoryButtons()
+		{
+			$('btnUndo').disabled = state.undoStack.length === 0;
+			$('btnRedo').disabled = state.redoStack.length === 0;
+			$('modifiedCountBadge').textContent = state.modifiedFiles.size;
+			$('modifiedDot').className = (state.modifiedFiles.size > 0) ? 'pip pip-amber' : 'pip pip-green';
+		}
+
+		function markModified(path, kind = 'MOD')
+		{
+			const before = state.modifiedFiles.get(path);
+			if (kind === 'DEL' && before === 'NEW')
+			{
+				state.modifiedFiles.delete(path);
+			}
+			else if (kind === 'MOD' && before === 'NEW')
+			{
+				kind = 'NEW';
+			}
+			else
+			{
+				state.modifiedFiles.set(path, (kind === 'NEW' && before === 'DEL') ? 'MOD' : kind);
+			}
+			updateHistoryButtons();
+		}
+
+		function editStation(change)
+		{
+			const station = currentStation();
+			pushHistory();
+			change(station.data);
+			markModified(station.path);
+			renderStationsTab();
+		}
+
+		function editPreset(change)
+		{
+			const preset = currentPreset();
+			pushHistory();
+			change(preset.data);
+			markModified(preset.path);
+			renderPresetTab();
+		}
+
+		function trailingCount(name)
+		{
+			const counts = (name || '').match(/x\d+/gi);
+			return counts ? Number(counts[counts.length - 1].slice(1)) : -1;
+		}
+
+		function mountKey(mount)
+		{
+			const ammo = Number(mount.ammo);
+			const count = trailingCount(mount.jsonKey);
+			const stale = ammo > 0 && count >= 0 && count !== ammo && trailingCount(mount.assetName) === ammo;
+			return stale ? mount.assetName : (mount.jsonKey || mount.assetName);
+		}
+
+		function keysOf(mount)
+		{
+			return [mount.jsonKey, mount.assetName].filter(key => key && state.mountByKey[key] === mount);
+		}
+
+		function mountName(key)
+		{
+			return state.mountByKey[key]?.displayName || key;
+		}
+
+		function isCargoMountKey(key)
+		{
+			return Boolean(key) && (key.toLowerCase() === 'cargo' || matches('unitcargo', key) || matches('custom cargo', state.mountByKey[key]?.displayName));
+		}
+
+		function isVanillaOwner(owner)
+		{
+			return !owner || owner.toLowerCase() === 'vanilla';
+		}
+
+		function ownerColor(owner)
+		{
+			return isVanillaOwner(owner) ? 'text-[#38bdf8]' : 'text-[#fbbf24]';
+		}
+
+		function isEventMount(mount)
+		{
+			const keys = keysOf(mount);
+			if (keys.some(key => state.eventOverrides.unlockFromEvent.includes(key)))
+			{
+				return false;
+			}
+			return mount.eventContent === '1' || keys.some(key => state.eventOverrides.lockToEvent.includes(key));
+		}
+
+		function placementTag(mount)
+		{
+			return mount?.placement ? tag(mount.placement, (mount.placement === 'INT') ? 'sky' : 'muted', smallTag) : '';
+		}
+
+		function toggleEventContent(key)
+		{
+			const mount = state.mountByKey[key];
+			const value = !isEventMount(mount);
+			const keys = keysOf(mount);
+			pushHistory();
+			const overrides = state.eventOverrides;
+			overrides.lockToEvent = overrides.lockToEvent.filter(other => !keys.includes(other));
+			overrides.unlockFromEvent = overrides.unlockFromEvent.filter(other => !keys.includes(other));
+			if (value !== (mount.eventContent === '1'))
+			{
+				(value ? overrides.lockToEvent : overrides.unlockFromEvent).push(key);
+			}
+			markModified('eventcontent.json');
+			renderStationsTab();
+		}
+
+		function stationMeta(acName, idx)
+		{
+			return state.stationMeta[acName]?.[Number(idx)];
+		}
+
+		function isModdedAircraft(acName)
+		{
+			const rows = Object.values(state.stationMeta[acName] ?? {});
+			return (rows.length > 0) ? !rows.every(row => isVanillaOwner(row.owner)) : /^(Aryx_|P_)/.test(acName);
+		}
+
+		function stationLabel(station)
+		{
+			return station.fileName.replace(/\.json$/i, '');
+		}
+
+		function stationName(acName, idx)
+		{
+			const label = stationLabel(state.aircraft[acName].stations[idx]);
+			const name = stationMeta(acName, idx)?.name;
+			return (name && name.replace(/[<>:"\/\\|?*]/g, '_') === label) ? name : label;
+		}
+
+		function stationKey(acName, idx)
+		{
+			const name = stationName(acName, idx);
+			const repeats = Object.keys(state.aircraft[acName].stations).some(other => other !== idx && stationName(acName, other) === name);
+			return repeats ? `${name}#${idx}` : name;
+		}
+
+		function precludedBy(acName, idx)
+		{
+			return (stationMeta(acName, idx)?.precluding || '').split(',').map(other => other.trim()).filter(other => state.aircraft[acName].stations[other]);
+		}
+
+		function parseEntries(entries)
+		{
+			const map = {};
+			for (const entry of entries)
+			{
+				const separator = entry.indexOf('=');
+				if (separator > 0)
+				{
+					map[entry.slice(0, separator)] = entry.slice(separator + 1);
+				}
+			}
+			return map;
+		}
+
+		function findEntry(entries, acName, idx)
+		{
+			const map = parseEntries(entries);
+			return map[stationKey(acName, idx)] ?? map[stationName(acName, idx)] ?? '';
+		}
+
+		function splitUnits(units)
+		{
+			return units.split(',').map(unit => unit.trim()).filter(Boolean);
+		}
+
+		function presetMount(acName, data, idx)
+		{
+			return (data.Stations.length > 0) ? findEntry(data.Stations, acName, idx) : (data.Hardpoints[idx] || '');
+		}
+
+		function blockersOf(acName, data, idx)
+		{
+			return precludedBy(acName, idx).filter(other => presetMount(acName, data, other));
+		}
+
+		function setPresetMount(acName, data, idx, mount)
+		{
+			const idxs = Object.keys(state.aircraft[acName].stations);
+			const mounts = idxs.map(other => (other === idx) ? mount : presetMount(acName, data, other));
+			const map = parseEntries(data.Stations);
+			idxs.forEach((other, i) =>
+			{
+				if (mount && other !== idx && precludedBy(acName, other).includes(idx))
+				{
+					mounts[i] = '';
+				}
+				if (!isCargoMountKey(mounts[i]))
+				{
+					setCargo(acName, data, other, []);
+				}
+				const key = stationKey(acName, other);
+				if (key !== stationName(acName, other))
+				{
+					delete map[stationName(acName, other)];
+				}
+				map[key] = mounts[i];
+				while (data.Hardpoints.length <= Number(other))
+				{
+					data.Hardpoints.push('');
+				}
+				data.Hardpoints[other] = mounts[i];
+			});
+			data.Stations = Object.entries(map).map(([key, value]) => `${key}=${value}`);
+		}
+
+		function fuelLabel(fuel)
+		{
+			return (fuel > 0) ? `${Math.round(fuel * 100)}%` : 'DEFAULT';
+		}
+
+		function isProtected(preset)
+		{
+			return preset.name === 'DEFAULT' || Boolean(preset.data.Vanilla);
+		}
+
+		function presetNameError(ac, name, current)
+		{
+			if (/[<>:"\/\\|?*='\[\]]/.test(name) || name.endsWith('.'))
+			{
+				return 'Name contains characters a preset file cannot use.';
+			}
+			const lower = name.toLowerCase();
+			const taken = lower === 'default' || Object.keys(ac.presets).some(other => other !== current && other.toLowerCase() === lower);
+			return taken ? 'A loadout with that name already exists.' : null;
+		}
+
+		function addPreset(name, data)
+		{
+			const path = `${state.selectedAircraft}/${name}.preset`;
+			currentAircraft().presets[name] = { name, path, data };
+			state.selectedPreset = name;
+			markModified(path, 'NEW');
+			renderPresetTab();
+		}
+
+		function removePreset(preset)
+		{
+			markModified(preset.path, 'DEL');
+			delete currentAircraft().presets[preset.name];
+		}
+
+		function cargoLimits(acName, idx)
+		{
+			const meta = stationMeta(acName, idx);
+			if (state.units.length === 0 || !(meta?.cargoWidth > 0 && meta.cargoLength > 0))
+			{
+				return null;
+			}
+			return { width: Number(meta.cargoWidth), height: Number(meta.cargoHeight), length: Number(meta.cargoLength), mass: Number(meta.cargoMassLimit) };
+		}
+
+		function getCargo(acName, data, idx)
+		{
+			return splitUnits(findEntry(data.Cargo, acName, idx));
+		}
+
+		function setCargo(acName, data, idx, units)
+		{
+			const key = stationKey(acName, idx);
+			const name = stationName(acName, idx);
+			data.Cargo = data.Cargo.filter(entry => !entry.startsWith(`${key}=`) && !entry.startsWith(`${name}=`));
+			if (units.length > 0)
+			{
+				data.Cargo.push(`${key}=${units.join(',')}`);
+			}
+		}
+
+		class RectPacker
+		{
+			static epsilon = 0.001;
+
+			constructor(width, height)
+			{
+				this.freeRects = [{ x: 0, y: 0, w: width, h: height }];
+			}
+
+			insert(w, h)
+			{
+				const e = RectPacker.epsilon;
+				let bestShort = Infinity;
+				let bestLong = Infinity;
+				let placed = null;
+				for (const free of this.freeRects)
+				{
+					const short = Math.min(free.w - w, free.h - h);
+					const long = Math.max(free.w - w, free.h - h);
+					if (short >= -e && (short < bestShort - e || (Math.abs(short - bestShort) < e && long < bestLong - e)))
+					{
+						placed = { x: free.x, y: free.y, w, h };
+						bestShort = short;
+						bestLong = long;
+					}
+				}
+				if (placed)
+				{
+					this.split(placed);
+				}
+				return placed;
+			}
+
+			split(placed)
+			{
+				const e = RectPacker.epsilon;
+				const right = placed.x + placed.w;
+				const top = placed.y + placed.h;
+				const kept = [];
+				const pieces = [];
+				for (const free of this.freeRects)
+				{
+					const { x, y, w, h } = free;
+					if (x >= right - e || x + w <= placed.x + e || y >= top - e || y + h <= placed.y + e)
+					{
+						kept.push(free);
+						continue;
+					}
+					if (placed.x > x + e && placed.x < x + w - e)
+					{
+						pieces.push({ x, y, w: placed.x - x, h });
+					}
+					if (right < x + w - e)
+					{
+						pieces.push({ x: right, y, w: x + w - right, h });
+					}
+					if (placed.y > y + e && placed.y < y + h - e)
+					{
+						pieces.push({ x, y, w, h: placed.y - y });
+					}
+					if (top < y + h - e)
+					{
+						pieces.push({ x, y: top, w, h: y + h - top });
+					}
+				}
+				this.freeRects = kept.concat(pieces);
+				this.prune();
+			}
+
+			prune()
+			{
+				const rects = this.freeRects;
+				for (let i = 0; i < rects.length; i++)
+				{
+					for (let j = i + 1; j < rects.length; j++)
+					{
+						if (RectPacker.isInside(rects[i], rects[j]))
+						{
+							rects.splice(i--, 1);
+							break;
+						}
+						if (RectPacker.isInside(rects[j], rects[i]))
+						{
+							rects.splice(j--, 1);
+						}
+					}
+				}
+			}
+
+			static isInside(a, b)
+			{
+				const e = RectPacker.epsilon;
+				return a.x >= b.x - e && a.y >= b.y - e && a.x + a.w <= b.x + b.w + e && a.y + a.h <= b.y + b.h + e;
+			}
+		}
+
+		function packCargo(limits, keys)
+		{
+			const packer = new RectPacker(limits.width, limits.length);
+			let mass = 0;
+			const items = keys.map((key, i) =>
+			{
+				const unit = state.unitByKey[key];
+				if (!unit)
+				{
+					return { key, i, error: 'unknown unit' };
+				}
+				if (unit.mass > limits.mass - mass)
+				{
+					return { key, i, unit, error: 'too heavy' };
+				}
+				if (unit.height > limits.height)
+				{
+					return { key, i, unit, error: 'too tall' };
+				}
+				const rect = packer.insert(unit.width, unit.length);
+				if (!rect)
+				{
+					return { key, i, unit, error: 'no space' };
+				}
+				mass += unit.mass;
+				return { key, i, unit, rect };
+			});
+			return { mass, items };
+		}
+
+		function getCargoOptions(limits, mass)
+		{
+			if (limits)
+			{
+				return state.units.filter(unit => unit.height <= limits.height && unit.width <= limits.width && unit.length <= limits.length && unit.mass <= limits.mass - mass);
+			}
+			const presets = Object.values(state.aircraft).flatMap(ac => Object.values(ac.presets));
+			const used = new Set(presets.flatMap(preset => Object.values(parseEntries(preset.data.Cargo)).flatMap(splitUnits)));
+			return [...used].sort().map(key => ({ jsonKey: key, displayName: key }));
+		}
+
+		function parseCsv(text)
+		{
+			const rows = [[]];
+			const pattern = /(?:"((?:[^"]|"")*)"|([^,\r\n]*))(,|\r\n|\r|\n|$)/gy;
+			while (pattern.lastIndex < text.length)
+			{
+				const match = pattern.exec(text);
+				rows[rows.length - 1].push((match[1]?.replace(/""/g, '"') ?? match[2]).trim());
+				if (match[3] !== ',')
+				{
+					rows.push([]);
+				}
+			}
+			const headers = rows.shift();
+			return rows.filter(row => row.some(Boolean)).map(row => Object.fromEntries(headers.map((header, i) => [header, row[i] ?? ''])));
+		}
+
+		function parseJson(path, content)
+		{
+			try
+			{
+				const value = JSON.parse(content);
+				if (value)
+				{
+					return value;
+				}
+			}
+			catch
+			{
+			}
+			showToast(`Malformed JSON skipped: ${path}`, 'error');
+			return null;
+		}
+
+		async function readZip(file)
+		{
+			const zip = await JSZip.loadAsync(file);
+			const entries = Object.values(zip.files).filter(entry => !entry.dir);
+			return Object.fromEntries(await Promise.all(entries.map(async entry => [entry.name.replace(/\\/g, '/'), await entry.async('string')])));
+		}
+
+		async function readRar(file)
+		{
+			if (!navigator.onLine)
+			{
+				throw new Error('.rar files need an internet connection to load the extractor.');
+			}
+			const [module, response, data] = await Promise.all([import('https://esm.sh/node-unrar-js@2.0.2'), fetch('https://unpkg.com/node-unrar-js@2.0.2/esm/js/unrar.wasm'), file.arrayBuffer()]);
+			if (!response.ok)
+			{
+				throw new Error('Failed to fetch unrar.wasm from CDN.');
+			}
+			const createExtractor = module.createExtractorFromData ?? module.default.createExtractorFromData;
+			const extractor = await createExtractor({ data, wasmBinary: await response.arrayBuffer() });
+			const decoder = new TextDecoder('utf-8');
+			const fileMap = {};
+			for (const entry of extractor.extract().files)
+			{
+				const { name, flags } = entry.fileHeader;
+				if (flags.encrypted && !flags.directory)
+				{
+					throw new Error('Archive is encrypted/password-protected. Decrypt before ingesting.');
+				}
+				if (entry.extraction && !flags.directory)
+				{
+					fileMap[name.replace(/\\/g, '/')] = decoder.decode(entry.extraction);
+				}
+			}
+			return fileMap;
+		}
+
+		async function ingestArchiveFile(file)
+		{
+			const extension = file?.name.split('.').pop().toLowerCase();
+			const read = { zip: readZip, rar: readRar }[extension];
+			if (!read)
+			{
+				showToast('Unsupported archive format. Drop a .zip or .rar file.', 'error');
+				return;
+			}
+			try
+			{
+				showToast(`Ingesting ${file.name}...`);
+				ingestFileMap(await read(file), file.name);
+			}
+			catch (error)
+			{
+				console.error(error);
+				showToast(`Ingest failed: ${error.message || error}`, 'error');
+			}
+		}
+
+		function ingestFileMap(fileMap, sourceName)
+		{
+			const paths = Object.keys(fileMap);
+			if (!paths.some(path => /(weaponstation\d+\/[^\/]+\.json|\.preset|hardpointdictionary_mounts\.csv)$/i.test(path)))
+			{
+				showToast('No preset-loadout data found inside archive.', 'error');
+				return;
+			}
+			Object.assign(state, createData());
+			const rootPath = paths.find(path => path.toLowerCase().includes(root)) ?? '';
+			const prefix = rootPath && rootPath.slice(0, rootPath.toLowerCase().indexOf(root) + root.length);
+			for (const path of paths)
+			{
+				ingestFile(path.startsWith(prefix) ? path.slice(prefix.length) : path, fileMap[path].replace(/^\uFEFF/, ''));
+			}
+			const aircraft = Object.values(state.aircraft);
+			const count = key => aircraft.reduce((sum, ac) => sum + Object.keys(ac[key]).length, 0);
+			['emptyState', 'workspaceSidebar', 'workspaceMain', 'btnMobileDrawer', 'headerSearchWrap', 'headerControlsWrap'].forEach(id => $(id).classList.toggle('hidden', id === 'emptyState'));
+			['headerSearchWrap', 'headerControlsWrap'].forEach(id => $(id).classList.add('flex'));
+			$('btnExportZip').disabled = false;
+			$('sourceStatusLabel').textContent = `${sourceName} // ${aircraft.length} AC / ${count('stations')} ST / ${count('presets')} LD`;
+			$('sourcePip').className = 'pip pip-green';
+			if (aircraft.length > 0)
+			{
+				selectFirst(Object.keys(state.aircraft).sort()[0]);
+			}
+			updateHistoryButtons();
+			renderAll();
+			showToast(`Ingested ${aircraft.length} airframes, ${count('stations')} stations, ${count('presets')} loadouts.`);
+		}
+
+		function ingestFile(path, content)
+		{
+			switch (path)
+			{
+			case '.schema-version':
+				state.rawFiles[path] = content;
+				return;
+			case 'hardpointdictionary_mounts.csv':
+				state.rawFiles[path] = content;
+				state.mounts = parseCsv(content);
+				for (const mount of state.mounts)
+				{
+					state.mountByKey[mount.jsonKey] = mount;
+					state.mountByKey[mount.assetName] ??= mount;
+				}
+				return;
+			case 'hardpointdictionary_stations.csv':
+				state.rawFiles[path] = content;
+				state.stationsCsv = parseCsv(content);
+				for (const row of state.stationsCsv)
+				{
+					(state.stationMeta[row.aircraft] ??= {})[Number(row.index)] ??= row;
+				}
+				return;
+			case 'hardpointdictionary_units.csv':
+				state.rawFiles[path] = content;
+				state.units = parseCsv(content).map(unit => ({ ...unit, mass: Number(unit.mass), width: Number(unit.width), height: Number(unit.height), length: Number(unit.length) })).sort((a, b) => a.mass - b.mass);
+				state.units.forEach(unit => state.unitByKey[unit.jsonKey] = unit);
+				return;
+			}
+			const [acName, name, fileName, ...rest] = path.split('/');
+			const isStation = fileName && rest.length === 0 && /^weaponstation\d+$/i.test(name) && /\.json$/i.test(fileName);
+			const isPreset = name && !fileName && /\.preset$/i.test(name);
+			if (path !== 'eventcontent.json' && !isStation && !isPreset)
+			{
+				return;
+			}
+			const json = parseJson(path, content);
+			if (!json)
+			{
+				return;
+			}
+			if (path === 'eventcontent.json')
+			{
+				state.eventOverrides = { lockToEvent: asArray(json.lockToEvent), unlockFromEvent: asArray(json.unlockFromEvent) };
+				state.hasEventFile = true;
+				return;
+			}
+			const ac = state.aircraft[acName] ??= { stations: {}, presets: {} };
+			if (isStation)
+			{
+				const idx = name.replace(/\D+/, '');
+				ac.stations[idx] = { idx, fileName, path, data: { allowedWeapons: asArray(json.allowedWeapons) } };
+				return;
+			}
+			const presetName = name.slice(0, -7);
+			ac.presets[presetName] = {
+				name: presetName,
+				path,
+				data: {
+					Fuel: (typeof json.Fuel === 'number') ? json.Fuel : 1,
+					Livery: (typeof json.Livery === 'string') ? json.Livery : '',
+					Vanilla: json.Vanilla ? 1 : 0,
+					Stations: asArray(json.Stations),
+					Hardpoints: asArray(json.Hardpoints),
+					Cargo: asArray(json.Cargo)
+				}
+			};
+		}
+
+		function toJson(value)
+		{
+			return JSON.stringify(value, null, 4);
+		}
+
+		async function exportZipArchive()
+		{
+			try
+			{
+				const zip = new JSZip();
+				Object.entries(state.rawFiles).forEach(([path, content]) => zip.file(root + path, content));
+				if (state.hasEventFile || state.modifiedFiles.has('eventcontent.json'))
+				{
+					zip.file(`${root}eventcontent.json`, toJson(state.eventOverrides));
+				}
+				for (const ac of Object.values(state.aircraft))
+				{
+					Object.values(ac.stations).forEach(station => zip.file(root + station.path, toJson(station.data)));
+					Object.values(ac.presets).forEach(({ path, data }) => zip.file(root + path, toJson({ ...data, Vanilla: data.Vanilla || undefined, Cargo: (data.Cargo.length > 0) ? data.Cargo : undefined })));
+				}
+				const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }));
+				const link = document.createElement('a');
+				link.href = url;
+				link.download = 'preset-loadout.zip';
+				link.click();
+				URL.revokeObjectURL(url);
+				showToast('Exported preset-loadout.zip');
+			}
+			catch (error)
+			{
+				console.error(error);
+				showToast(`ZIP export failed: ${error.message || error}`, 'error');
+			}
+		}
+
+		function setMobileDrawer(open)
+		{
+			$('workspaceSidebar').classList.toggle('drawer-closed', !open);
+			$('mobileDrawerBackdrop').classList.toggle('hidden', !open);
+		}
+
+		function showMobilePresetEditor(showEditor)
+		{
+			const wide = window.innerWidth >= 1024;
+			$('presetListPane').classList.toggle('hidden', showEditor && !wide);
+			$('presetEditorPane').classList.toggle('hidden', !showEditor && !wide);
+			$('presetEditorPane').classList.toggle('flex', showEditor || wide);
+		}
+
+		function renderAll()
+		{
+			renderAircraftList();
+			$('activeAircraftHeader').textContent = state.selectedAircraft ? `AIRFRAME // ${state.selectedAircraft}` : '';
+			({ stations: renderStationsTab, presets: renderPresetTab, dictionary: renderDictionaryTab })[state.activeTab]();
+		}
+
+		function switchTab(tab)
+		{
+			state.activeTab = tab;
+			document.querySelectorAll('.tab-btn').forEach(button =>
+			{
+				const active = button.dataset.tab === tab;
+				button.className = `tab-btn h-full px-3 text-[11px] tracking-wider uppercase border-b-2 flex items-center gap-1.5 whitespace-nowrap shrink-0 leading-none ${active ? 'border-[#fbbf24] text-white' : 'border-transparent text-[#94a896] hover:text-white'}`;
+				button.lastElementChild.className = `text-[9px] px-1 border ${active ? 'border-[#38bdf8]/60 text-[#38bdf8]' : palette.muted}`;
+			});
+			document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.toggle('tab-active', pane.id === `tab-${tab}`));
+			showMobilePresetEditor(false);
+			renderAll();
+		}
+
+		function renderAircraftList()
+		{
+			const owner = $('aircraftOwnerFilter').value;
+			const query = getQuery('globalSearchInput');
+			const names = Object.keys(state.aircraft).sort().filter(name =>
+				(owner === 'all' || isModdedAircraft(name) === (owner === 'mod')) &&
+				(matches(query, name) || Object.values(state.aircraft[name].stations).some(station => station.data.allowedWeapons.some(key => matches(query, key, mountName(key))))));
+			$('aircraftCount').textContent = names.length;
+			$('mobileAirframeCount').textContent = names.length;
+			$('aircraftList').innerHTML = names.map(name =>
+			{
+				const ac = state.aircraft[name];
+				const modded = isModdedAircraft(name);
+				return `
+					<button data-ac="${escHtml(name)}" class="w-full text-left px-2.5 py-2 border transition ${(name === state.selectedAircraft) ? 'border-[#4ade80] bg-[#1d3324] text-white' : 'border-[#2e3d31] bg-[#19221b] text-[#e2ebe2] hover:border-[#38bdf8]'}">
+						<div class="text-xs truncate">${escHtml(name)}</div>
+						<div class="flex items-center justify-between mt-1">
+							${tag(modded ? 'MOD' : 'VAN', modded ? 'amber' : 'sky', 'text-[9px] px-1 uppercase')}
+							<span class="text-[10px] text-[#94a896]">${Object.keys(ac.stations).length} ST / ${Object.keys(ac.presets).length} LD</span>
+						</div>
+					</button>`;
+			}).join('');
+		}
+
+		function selectAircraft(name)
+		{
+			selectFirst(name);
+			setMobileDrawer(false);
+			showMobilePresetEditor(false);
+			renderAll();
+		}
+
+		function renderStationsTab()
+		{
+			$('stationStrip').innerHTML = Object.values(currentAircraft()?.stations ?? {}).map(station => `
+				<button data-st="${escHtml(station.idx)}" class="shrink-0 whitespace-nowrap px-2.5 py-1.5 text-[11px] border transition ${(station.idx === state.selectedStationIdx) ? palette.amber : 'border-[#2e3d31] bg-[#1a231c] text-white hover:border-[#38bdf8]'}">
+					<span class="text-[#94a896] mr-1">[${escHtml(station.idx)}]</span>${escHtml(stationLabel(station))}
+					<span class="ml-1 text-[9px] text-[#38bdf8]">(${station.data.allowedWeapons.length})</span>
+				</button>`).join('');
+			const station = currentStation();
+			const allowed = station?.data.allowedWeapons ?? [];
+			const owner = station && stationMeta(state.selectedAircraft, station.idx)?.owner;
+			$('selectedStationTitle').textContent = station ? stationLabel(station) : 'No Station Selected';
+			$('selectedStationMeta').textContent = station ? (station.path + (owner ? ` // ${owner}` : '')) : '';
+			$('liveJsonPreview').textContent = station ? toJson(station.data) : '';
+			const cargoKeys = allowed.filter(isCargoMountKey);
+			$('stationWarnings').classList.toggle('hidden', cargoKeys.length < 2);
+			$('stationWarnings').innerHTML = (cargoKeys.length < 2) ? '' : `<div class="text-[#f87171]">&#9888; CRITICAL: ${cargoKeys.length} cargo-type mounts detected on this station (${escHtml(cargoKeys.join(', '))}). Keep at most ONE Cargo mount per HardpointSet.</div>`;
+			$('allowedWeaponsList').innerHTML = allowed.map((key, i) => `
+				<div class="flex items-center justify-between gap-2 p-2 border border-[#2e3d31] bg-[#1a231c]">
+					<div class="min-w-0">
+						<div class="text-xs text-white flex items-center gap-1.5">${placementTag(state.mountByKey[key])} <span class="truncate">${escHtml(mountName(key))}</span> ${isCargoMountKey(key) ? cargoTag : ''}</div>
+						<div class="text-[10px] text-[#94a896] font-code truncate">${escHtml(key)}</div>
+					</div>
+					<div class="flex items-center gap-1 shrink-0">
+						${state.mountByKey[key] ? `<button data-evt="${escHtml(key)}" class="t-btn ${isEventMount(state.mountByKey[key]) ? 't-btn-amber' : ''} px-1.5 py-1 text-[10px]" title="Toggle event content (applies to this mount on every aircraft)">EVENT</button>` : ''}
+						<button data-mv="${i}" data-dir="-1" class="t-btn px-1.5 py-1 text-[10px]" ${(i === 0) ? 'disabled' : ''} title="Move Up">&uarr;</button>
+						<button data-mv="${i}" data-dir="1" class="t-btn px-1.5 py-1 text-[10px]" ${(i === allowed.length - 1) ? 'disabled' : ''} title="Move Down">&darr;</button>
+						<button data-rm="${i}" class="t-btn t-btn-red px-1.5 py-1 text-[10px]" title="Remove">&times;</button>
+					</div>
+				</div>`).join('') || (station ? '<div class="text-[11px] text-[#94a896] p-3 text-center uppercase">Whitelist empty — falls back to vanilla in-game</div>' : '');
+			renderDictPicker(allowed);
+		}
+
+		function getFilteredMounts()
+		{
+			const query = getQuery('dictSearchInput');
+			const owner = $('dictOwnerFilter').value;
+			const cargoOnly = $('dictNoteFilter').value === 'cargo';
+			return state.mounts.filter(mount =>
+				matches(query, mount.jsonKey, mount.assetName, mount.displayName) &&
+				(owner === 'all' || isVanillaOwner(mount.owner) === (owner === 'vanilla')) &&
+				(!cargoOnly || isCargoMountKey(mountKey(mount))));
+		}
+		function renderDictPicker(allowed)
+		{
+			const limit = 400;
+			const listed = new Set(allowed);
+			const mounts = getFilteredMounts();
+			const rows = mounts.slice(0, limit).map(mount =>
+			{
+				const key = mountKey(mount);
+				const on = keysOf(mount).some(other => listed.has(other));
+				const isEvent = isEventMount(mount);
+				return `
+					<tr class="hover:bg-[#1f2b22] ${on ? 'bg-[#1a3022]' : ''}">
+						<td class="py-1.5 px-2.5 text-center">
+							<input type="checkbox" data-toggle="${escHtml(key)}" ${on ? 'checked' : ''} class="accent-[#4ade80] cursor-pointer" />
+						</td>
+						<td class="py-1.5 px-2">
+							<div class="text-white truncate max-w-[240px]">${placementTag(mount)} ${escHtml(mount.displayName || key)}</div>
+							<div class="text-[10px] text-[#94a896] font-code truncate max-w-[240px]">${escHtml(key)}</div>
+						</td>
+						<td class="py-1.5 px-2 text-right text-[#d8e2d8]">${escHtml(mount.ammo)}</td>
+						<td class="py-1.5 px-2 hidden xl:table-cell text-[10px] ${ownerColor(mount.owner)} truncate max-w-[140px]">${escHtml(mount.owner || 'vanilla')}</td>
+						<td class="py-1.5 px-2 text-center">${isCargoMountKey(key) ? cargoTag : '<span class="text-[9px] text-[#4ade80]">OK</span>'}</td>
+						<td class="py-1.5 px-2 text-center">
+							<button data-evt="${escHtml(key)}" class="t-btn ${isEvent ? 't-btn-amber' : ''} px-1.5 py-1 text-[10px]" title="Toggle event content (applies to this mount on every aircraft)">${isEvent ? 'EVENT' : '&mdash;'}</button>
+						</td>
+					</tr>`;
+			});
+			if (mounts.length > limit)
+			{
+				rows.push(`<tr><td colspan="6" class="py-2 px-3 text-center text-[10px] text-[#94a896] uppercase">Showing ${limit} of ${mounts.length} mounts — refine filter to narrow results</td></tr>`);
+			}
+			$('dictPickerBody').innerHTML = rows.join('');
+		}
+
+		function renderPresetTab()
+		{
+			const presets = Object.values(currentAircraft()?.presets ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+			$('presetList').innerHTML = presets.map(preset => `
+				<button data-pr="${escHtml(preset.name)}" class="w-full text-left p-2.5 border transition ${(preset.name === state.selectedPreset) ? 'border-[#fbbf24] bg-[#2a2314] text-white' : 'border-[#2e3d31] bg-[#1a231c] text-[#e2ebe2] hover:border-[#38bdf8]'}">
+					<div class="text-xs truncate">${escHtml(preset.name)}</div>
+					<div class="flex items-center justify-between gap-2 mt-1">
+						<div class="flex items-center gap-1">${(preset.name === 'DEFAULT') ? tag('DEFAULT', 'amber') : ''}${preset.data.Vanilla ? tag('VANILLA:1', 'green') : ''}</div>
+						<span class="text-[10px] text-[#38bdf8]">${fuelLabel(preset.data.Fuel)} FUEL</span>
+					</div>
+				</button>`).join('') || (currentAircraft() ? '<div class="text-[11px] text-[#94a896] p-4 text-center uppercase">No .preset files for this airframe</div>' : '');
+			const preset = currentPreset();
+			$('presetEditorEmpty').classList.toggle('hidden', Boolean(preset));
+			$('presetEditorPanel').classList.toggle('hidden', !preset);
+			if (!preset)
+			{
+				return;
+			}
+			const { name, data } = preset;
+			const badge = 'text-[10px] px-1.5 py-0.5';
+			$('presetEditorTitle').textContent = name;
+			$('presetEditorBadges').innerHTML = ((name === 'DEFAULT') ? tag('DEFAULT // PROTECTED', 'amber', badge) : '') + (data.Vanilla ? tag('VANILLA:1 // EDIT ONLY', 'green', badge) : '');
+			$('btnRenamePreset').disabled = isProtected(preset);
+			$('btnDeletePreset').disabled = isProtected(preset);
+			$('presetFuelSlider').value = data.Fuel;
+			$('presetFuelValue').textContent = fuelLabel(data.Fuel);
+			$('presetLiveryInput').value = data.Livery;
+			$('presetStationsGrid').innerHTML = Object.values(currentAircraft().stations).map(station => renderPresetStation(data, station)).join('');
+			renderCargo(data);
+		}
+
+		function renderPresetStation(data, station)
+		{
+			const acName = state.selectedAircraft;
+			const current = presetMount(acName, data, station.idx);
+			const mount = state.mountByKey[current];
+			const isCurrent = key => key === current || (mount && state.mountByKey[key] === mount);
+			const options = station.data.allowedWeapons.map(key => `<option value="${escHtml(key)}" ${isCurrent(key) ? 'selected' : ''}>${escHtml(mountName(key))} (${escHtml(key)})</option>`);
+			if (current && !station.data.allowedWeapons.some(isCurrent))
+			{
+				options.push(`<option value="${escHtml(current)}" selected>&#9888; ${escHtml(current)} (not in whitelist)</option>`);
+			}
+			const blockers = blockersOf(acName, data, station.idx).map(idx => stationName(acName, idx)).join(', ');
+			const locked = blockers && !current;
+			const note = blockers && `<span class="ml-2 text-[10px] ${locked ? 'text-[#94a896]">BLOCKED BY' : 'text-[#f87171]">&#9888; CONFLICTS WITH'} ${escHtml(blockers)}</span>`;
+			return `
+				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1.5 px-1 ${locked ? 'opacity-50' : ''}">
+					<div class="text-xs text-white min-w-0 truncate">
+						<span class="text-[#94a896] mr-1">[${escHtml(station.idx)}]</span>${escHtml(stationName(acName, station.idx))}${note}
+					</div>
+					<select data-pst-idx="${escHtml(station.idx)}" ${locked ? 'disabled' : ''} class="t-input w-full sm:w-72 px-2 py-1.5 shrink-0 disabled:cursor-not-allowed">
+						<option value="">(Empty)</option>${options.join('')}
+					</select>
+				</div>`;
+		}
+
+		function weightText(mass)
+		{
+			return `${Math.round(mass).toLocaleString('en-US')} kg`;
+		}
+
+		function renderCargo(data)
+		{
+			const acName = state.selectedAircraft;
+			const stations = Object.values(currentAircraft().stations);
+			const bays = stations.filter(station => isCargoMountKey(presetMount(acName, data, station.idx)));
+			if (bays.length > 0)
+			{
+				$('presetCargoList').innerHTML = bays.map(station => renderCargoBay(data, station.idx)).join('');
+				return;
+			}
+			const able = stations.filter(station => station.data.allowedWeapons.some(isCargoMountKey)).map(station => stationName(acName, station.idx)).join(' / ');
+			$('presetCargoList').innerHTML = `<div class="text-[11px] text-[#94a896]">${able ? `Assign Custom Cargo to ${escHtml(able)} to load units.` : 'This airframe has no cargo station.'}</div>`;
+		}
+
+		function renderCargoBay(data, idx)
+		{
+			const acName = state.selectedAircraft;
+			const keys = getCargo(acName, data, idx);
+			const limits = cargoLimits(acName, idx);
+			const packed = limits ? packCargo(limits, keys) : { mass: 0, items: keys.map((key, i) => ({ key, i })) };
+			const options = getCargoOptions(limits, packed.mass);
+			const remembered = cargoChoice[`${acName}/${idx}`];
+			const choice = options.find(unit => unit.jsonKey === remembered) ?? options[options.length - 1];
+			return `
+				<div data-cargo-bay="${escHtml(idx)}" class="flex flex-col sm:flex-row gap-3">
+					${limits ? renderCargoView(limits, packed.items.filter(item => item.rect)) : ''}
+					<div class="flex-1 min-w-0 space-y-2">
+						<div class="flex items-center justify-between gap-2">
+							<span class="text-white truncate">${escHtml(stationName(acName, idx))}</span>
+							<span class="text-[#fbbf24] shrink-0">${limits ? `${weightText(packed.mass)} / ${weightText(limits.mass)}` : `${keys.length} UNIT(S)`}</span>
+						</div>
+						<div class="flex gap-2">
+							<select data-cargo-pick class="t-input flex-1 min-w-0 px-2 py-1.5" ${choice ? '' : 'disabled'}>${options.map(unit => `<option value="${escHtml(unit.jsonKey)}" ${(unit === choice) ? 'selected' : ''}>${(unit.airdroppable === '1') ? '^ ' : ''}${escHtml(unit.displayName)}${(unit.eventContent === '1') ? ' [EVENT]' : ''}</option>`).join('') || '<option>Nothing else fits</option>'}</select>
+							<button data-cargo-add class="t-btn t-btn-amber shrink-0" ${choice ? '' : 'disabled'}>ADD</button>
+							<button data-cargo-clear class="t-btn t-btn-red shrink-0" ${(keys.length > 0) ? '' : 'disabled'}>CLEAR</button>
+						</div>
+						${packed.items.filter(item => !item.rect).map(item => `<button data-cargo-del="${item.i}" class="block w-full text-left px-2 py-1 border border-[#2e3d31] hover:border-[#ef4444] ${item.error ? 'text-[#f87171]">&#9888; ' : 'text-[#d8e2d8]">'}${escHtml(item.unit?.displayName ?? item.key)}${item.error ? ` (${item.error}, will not load)` : ''}</button>`).join('')}
+						<div class="text-[10px] text-[#94a896]">${limits ? '^ can be airdropped. Vehicles also need a depot and stock at the airbase.' : 'No cargo sizes in this archive, so fit is not checked. Run the game once with the updated plugin, then zip preset-loadout again.'}</div>
+					</div>
+				</div>`;
+		}
+
+		function renderCargoView(limits, placed)
+		{
+			const scale = 300 / Math.max(limits.width, limits.length);
+			const dx = (limits.width - Math.max(0, ...placed.map(({ rect }) => rect.x + rect.w))) / 2;
+			const dy = (limits.length - Math.max(0, ...placed.map(({ rect }) => rect.y + rect.h))) / 2;
+			return `<div class="relative shrink-0 border border-[#3c5040] bg-[#121813]" style="box-sizing:content-box;width:${limits.width * scale}px;height:${limits.length * scale}px">${placed.map(({ i, unit, rect }) => `
+				<button data-cargo-del="${i}" title="Remove ${escHtml(unit.displayName)}" class="absolute border ${palette.orange} text-[10px] leading-none overflow-hidden hover:bg-[#ef4444] hover:text-white" style="left:${(rect.x + dx) * scale}px;bottom:${(rect.y + dy) * scale}px;width:${rect.w * scale}px;height:${rect.h * scale}px">${(unit.width > 1.5 && unit.length > 2) ? escHtml(unit.code) : ''}</button>`).join('')}</div>`;
+		}
+
+		function editCargo(element, change)
+		{
+			const idx = element.closest('[data-cargo-bay]').dataset.cargoBay;
+			editPreset(data => setCargo(state.selectedAircraft, data, idx, change(getCargo(state.selectedAircraft, data, idx))));
+		}
+
+		function addCargo(button)
+		{
+			const acName = state.selectedAircraft;
+			const bay = button.closest('[data-cargo-bay]');
+			const key = bay.querySelector('[data-cargo-pick]').value;
+			const limits = cargoLimits(acName, bay.dataset.cargoBay);
+			const added = limits && packCargo(limits, [...getCargo(acName, currentPreset().data, bay.dataset.cargoBay), key]).items.pop();
+			cargoChoice[`${acName}/${bay.dataset.cargoBay}`] = key;
+			if (added?.error)
+			{
+				showToast(`${added.unit.displayName}: ${added.error}.`, 'warn');
+				return;
+			}
+			editCargo(button, units => [...units, key]);
+		}
+
+		const registryColumns = {
+			mounts: [
+				['OWNER', 'owner', 'max-w-[160px] truncate text-[10px]'],
+				['JSONKEY', 'jsonKey', 'max-w-[260px] truncate font-code text-white'],
+				['DISPLAYNAME', 'displayName', 'whitespace-nowrap text-[#d8e2d8]'],
+				['ASSETNAME', 'assetName', 'max-w-[260px] truncate font-code text-[#94a896]'],
+				['AMMO', 'ammo', 'text-right text-[#4ade80]', 'text-right']
+			],
+			stations: [
+				['AIRCRAFT', 'aircraft', 'text-white'],
+				['IDX', 'index', 'text-[#94a896]'],
+				['NAME', 'name', 'text-[#d8e2d8]'],
+				['SYMMETRY', 'symmetryName', 'text-[#94a896]'],
+				['COUNT', 'hardpointCount', 'text-right text-[#4ade80]', 'text-right'],
+				['OWNER', 'owner', 'text-[10px]']
+			]
+		};
+
+		function renderDictionaryTab()
+		{
+			const query = getQuery('browserSearchInput');
+			const columns = registryColumns[state.dictView];
+			const rows = ((state.dictView === 'mounts') ? state.mounts : state.stationsCsv).filter(row => matches(query, ...Object.values(row)));
+			$('mountsCsvCount').textContent = state.mounts.length;
+			$('stationsCsvCount').textContent = state.stationsCsv.length;
+			$('btnDictMounts').classList.toggle('t-btn-amber', state.dictView === 'mounts');
+			$('btnDictStations').classList.toggle('t-btn-amber', state.dictView === 'stations');
+			$('browserTableHead').innerHTML = `<tr>${columns.map(([header, , , align = '']) => `<th class="py-2 px-2 ${align}">${header}</th>`).join('')}</tr>`;
+			$('browserTableBody').innerHTML = rows.slice(0, 600).map(row => `<tr class="hover:bg-[#1f2b22]">${columns.map(([, field, classes]) => `<td ${classes.includes('truncate') ? `title="${escHtml(row[field])}"` : ''} class="py-1.5 px-2 ${classes} ${(field === 'owner') ? ownerColor(row.owner) : ''}">${escHtml(row[field])}</td>`).join('')}</tr>`).join('');
+		}
+
+		function openTextPrompt(title, label, initialValue, onConfirm)
+		{
+			const input = $('promptModalInput');
+			$('promptModalTitle').textContent = title;
+			$('promptModalLabel').textContent = label;
+			input.value = initialValue;
+			$('modalTextPrompt').classList.remove('hidden');
+			setTimeout(() => input.focus(), 50);
+			$('btnConfirmPromptModal').onclick = () =>
+			{
+				const value = input.value.trim();
+				$('modalTextPrompt').classList.add('hidden');
+				if (value)
+				{
+					onConfirm(value);
+				}
+			};
+		}
+
+		function openPresetPrompt(title, label, initialName, current, onConfirm)
+		{
+			openTextPrompt(title, label, initialName, name =>
+			{
+				if (name === current)
+				{
+					return;
+				}
+				const error = presetNameError(currentAircraft(), name, current);
+				if (error)
+				{
+					showToast(error, 'warn');
+					return;
+				}
+				pushHistory();
+				onConfirm(name);
+			});
+		}
+
+		function openCopyStationModal()
+		{
+			const source = currentStation();
+			if (!source)
+			{
+				return;
+			}
+			$('copyStationSourceLabel').textContent = `Source: ${state.selectedAircraft} / [${source.idx}] ${stationLabel(source)} (${source.data.allowedWeapons.length} mounts)`;
+			$('copyStationTargets').innerHTML = Object.keys(state.aircraft).sort().flatMap(acName => Object.values(state.aircraft[acName].stations).filter(station => station !== source).map(station => `
+				<label class="flex items-center gap-2 p-1.5 border border-[#2e3d31] bg-[#1a231c] hover:border-[#38bdf8] cursor-pointer text-xs">
+					<input type="checkbox" data-cp-ac="${escHtml(acName)}" data-cp-idx="${escHtml(station.idx)}" class="accent-[#fbbf24]" />
+					<span class="truncate text-white">${escHtml(acName)} // [${escHtml(station.idx)}] ${escHtml(stationLabel(station))}</span>
+				</label>`)).join('');
+			$('modalCopyStation').classList.remove('hidden');
+		}
+
+		function confirmCopyStation()
+		{
+			const checked = [...$('copyStationTargets').querySelectorAll('input:checked')];
+			$('modalCopyStation').classList.add('hidden');
+			if (checked.length === 0)
+			{
+				return;
+			}
+			pushHistory();
+			for (const { dataset } of checked)
+			{
+				const target = state.aircraft[dataset.cpAc].stations[dataset.cpIdx];
+				target.data.allowedWeapons = [...currentStation().data.allowedWeapons];
+				markModified(target.path);
+			}
+			showToast(`Copied whitelist to ${checked.length} station(s).`);
+			renderStationsTab();
+		}
+
+		function openDiffManifestModal()
+		{
+			const colors = { DEL: 'text-[#f87171] border-[#ef4444]', NEW: 'text-[#4ade80] border-[#4ade80]', MOD: 'text-[#fbbf24] border-[#fbbf24]' };
+			const entries = [...state.modifiedFiles];
+			const rows = entries.map(([path, kind]) => `
+				<div class="flex items-center justify-between gap-2 px-2 py-1.5 border border-[#2e3d31] bg-[#1a231c]">
+					<span class="truncate text-white">${escHtml(path)}</span>
+					<span class="shrink-0 text-[9px] px-1 border ${colors[kind]}">${kind}</span>
+				</div>`);
+			if (entries.some(([, kind]) => kind === 'DEL'))
+			{
+				rows.push('<div class="text-[#f87171] p-2">&#9888; Extracting a zip cannot delete files. Remove the DEL files from preset-loadout yourself.</div>');
+			}
+			$('diffManifestList').innerHTML = rows.join('') || '<div class="text-[#94a896] p-4 text-center uppercase">No pending modifications</div>';
+			$('modalDiffManifest').classList.remove('hidden');
+		}
+
+		function listen(id, type, selector, handler)
+		{
+			$(id).addEventListener(type, event =>
+			{
+				const element = event.target.closest(selector);
+				if (element)
+				{
+					handler(element);
+				}
+			});
+		}
+
+		document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => button.closest('.fixed').classList.add('hidden'));
+		document.querySelectorAll('.tab-btn').forEach(button => button.onclick = () => switchTab(button.dataset.tab));
+
+		$('btnIngestArchive').onclick = () => $('archiveFileInput').click();
+		$('btnEmptyIngest').onclick = () => $('archiveFileInput').click();
+		$('archiveFileInput').onchange = event =>
+		{
+			const [file] = event.target.files;
+			if (file)
+			{
+				ingestArchiveFile(file);
+			}
+			event.target.value = '';
+		};
+		window.addEventListener('dragover', event =>
+		{
+			event.preventDefault();
+			$('dropZone').classList.add('drop-active');
+		});
+		window.addEventListener('dragleave', event =>
+		{
+			if (!event.relatedTarget)
+			{
+				$('dropZone').classList.remove('drop-active');
+			}
+		});
+		window.addEventListener('drop', event =>
+		{
+			event.preventDefault();
+			$('dropZone').classList.remove('drop-active');
+			const [file] = event.dataTransfer.files;
+			if (file)
+			{
+				ingestArchiveFile(file);
+			}
+		});
+
+		$('btnUndo').onclick = () => stepHistory(state.undoStack, state.redoStack, 'Undo applied');
+		$('btnRedo').onclick = () => stepHistory(state.redoStack, state.undoStack, 'Redo applied');
+		window.addEventListener('keydown', event =>
+		{
+			const key = event.key.toLowerCase();
+			const button = (key === 'z' && !event.shiftKey) ? $('btnUndo') : ((key === 'y') ? $('btnRedo') : null);
+			if ((event.ctrlKey || event.metaKey) && button && !button.disabled && !document.activeElement.matches('input[type="text"]'))
+			{
+				event.preventDefault();
+				button.click();
+			}
+		});
+
+		$('btnReviewDiff').onclick = openDiffManifestModal;
+		$('btnExportZip').onclick = () => (state.modifiedFiles.size > 0) ? openDiffManifestModal() : exportZipArchive();
+		$('btnConfirmExportZip').onclick = () =>
+		{
+			$('modalDiffManifest').classList.add('hidden');
+			exportZipArchive();
+		};
+
+		listen('aircraftList', 'click', '[data-ac]', button => selectAircraft(button.dataset.ac));
+		$('aircraftOwnerFilter').onchange = renderAircraftList;
+		$('globalSearchInput').oninput = debounce(renderAircraftList);
+
+		listen('stationStrip', 'click', '[data-st]', button =>
+		{
+			state.selectedStationIdx = button.dataset.st;
+			renderStationsTab();
+		});
+		listen('allowedWeaponsList', 'click', '[data-mv]', button => editStation(data =>
+		{
+			const [key] = data.allowedWeapons.splice(Number(button.dataset.mv), 1);
+			data.allowedWeapons.splice(Number(button.dataset.mv) + Number(button.dataset.dir), 0, key);
+		}));
+		listen('allowedWeaponsList', 'click', '[data-rm]', button => editStation(data => data.allowedWeapons.splice(Number(button.dataset.rm), 1)));
+		['dictPickerBody', 'allowedWeaponsList'].forEach(id => listen(id, 'click', '[data-evt]', button => toggleEventContent(button.dataset.evt)));
+		listen('dictPickerBody', 'change', '[data-toggle]', checkbox =>
+		{
+			if (!currentStation())
+			{
+				return;
+			}
+			const key = checkbox.dataset.toggle;
+			const keys = keysOf(state.mountByKey[key]);
+			editStation(data =>
+			{
+				data.allowedWeapons = data.allowedWeapons.filter(other => !keys.includes(other));
+				if (checkbox.checked)
+				{
+					data.allowedWeapons.push(key);
+				}
+			});
+		});
+		$('dictSearchInput').oninput = debounce(renderStationsTab);
+		$('dictOwnerFilter').onchange = renderStationsTab;
+		$('dictNoteFilter').onchange = renderStationsTab;
+		$('btnCopyStation').onclick = openCopyStationModal;
+		$('btnConfirmCopyModal').onclick = confirmCopyStation;
+		$('btnSelectAllFiltered').onclick = () =>
+		{
+			const listed = new Set(currentStation()?.data.allowedWeapons);
+			const added = getFilteredMounts().filter(mount => !keysOf(mount).some(key => listed.has(key))).map(mountKey);
+			if (currentStation() && added.length > 0)
+			{
+				editStation(data => data.allowedWeapons.push(...added));
+				showToast(`Added ${added.length} filtered mount(s).`);
+			}
+		};
+		$('btnClearStation').onclick = () =>
+		{
+			if (currentStation()?.data.allowedWeapons.length > 0)
+			{
+				editStation(data => data.allowedWeapons = []);
+				showToast('Cleared station whitelist.');
+			}
+		};
+		$('btnCopyJson').onclick = () =>
+		{
+			getSelection().selectAllChildren($('liveJsonPreview'));
+			document.execCommand('copy');
+			getSelection().removeAllRanges();
+			showToast('JSON copied to clipboard.');
+		};
+		$('btnToggleJsonMobile').onclick = () => ['hidden', 'flex'].forEach(name => $('liveJsonContainer').classList.toggle(name));
+
+		listen('presetList', 'click', '[data-pr]', button =>
+		{
+			state.selectedPreset = button.dataset.pr;
+			renderPresetTab();
+			showMobilePresetEditor(true);
+		});
+		listen('presetStationsGrid', 'change', '[data-pst-idx]', select => editPreset(data => setPresetMount(state.selectedAircraft, data, select.dataset.pstIdx, select.value)));
+		listen('presetCargoList', 'change', '[data-cargo-pick]', select => cargoChoice[`${state.selectedAircraft}/${select.closest('[data-cargo-bay]').dataset.cargoBay}`] = select.value);
+		listen('presetCargoList', 'click', '[data-cargo-add]', addCargo);
+		listen('presetCargoList', 'click', '[data-cargo-clear]', button => editCargo(button, () => []));
+		listen('presetCargoList', 'click', '[data-cargo-del]', button => editCargo(button, units => units.filter((_, i) => i !== Number(button.dataset.cargoDel))));
+		$('presetFuelSlider').oninput = event =>
+		{
+			const preset = currentPreset();
+			if (!fuelEditing)
+			{
+				pushHistory();
+			}
+			fuelEditing = true;
+			preset.data.Fuel = Number(event.target.value);
+			$('presetFuelValue').textContent = fuelLabel(preset.data.Fuel);
+			markModified(preset.path);
+		};
+		$('presetFuelSlider').onchange = () =>
+		{
+			fuelEditing = false;
+			renderPresetTab();
+		};
+		$('presetLiveryInput').onchange = event =>
+		{
+			const preset = currentPreset();
+			pushHistory();
+			preset.data.Livery = event.target.value.trim();
+			markModified(preset.path);
+		};
+		$('btnNewPreset').onclick = () =>
+		{
+			if (currentAircraft())
+			{
+				openPresetPrompt('NEW LOADOUT', 'Enter .preset name:', 'Custom Loadout', null, name =>
+				{
+					addPreset(name, { Fuel: 1, Livery: '', Vanilla: 0, Stations: [], Hardpoints: [], Cargo: [] });
+					showMobilePresetEditor(true);
+				});
+			}
+		};
+		$('btnDuplicatePreset').onclick = () =>
+		{
+			const preset = currentPreset();
+			openPresetPrompt('CLONE LOADOUT', 'New loadout name:', `${preset.name} Copy`, null, name => addPreset(name, { ...structuredClone(preset.data), Vanilla: 0 }));
+		};
+		$('btnRenamePreset').onclick = () =>
+		{
+			const preset = currentPreset();
+			openPresetPrompt('RENAME LOADOUT', 'New name:', preset.name, preset.name, name =>
+			{
+				removePreset(preset);
+				addPreset(name, preset.data);
+			});
+		};
+		$('btnDeletePreset').onclick = () =>
+		{
+			const preset = currentPreset();
+			pushHistory();
+			removePreset(preset);
+			state.selectedPreset = Object.keys(currentAircraft().presets).sort()[0] ?? null;
+			renderPresetTab();
+			showMobilePresetEditor(false);
+			showToast(`Deleted ${preset.name}.preset`);
+		};
+		$('btnPresetBackMobile').onclick = () => showMobilePresetEditor(false);
+
+		$('browserSearchInput').oninput = debounce(renderDictionaryTab);
+		$('btnDictMounts').onclick = () =>
+		{
+			state.dictView = 'mounts';
+			renderDictionaryTab();
+		};
+		$('btnDictStations').onclick = () =>
+		{
+			state.dictView = 'stations';
+			renderDictionaryTab();
+		};
+
+		$('btnMobileDrawer').onclick = () => setMobileDrawer($('workspaceSidebar').classList.contains('drawer-closed'));
+		$('btnCloseMobileDrawer').onclick = () => setMobileDrawer(false);
+		$('mobileDrawerBackdrop').onclick = () => setMobileDrawer(false);
+		window.addEventListener('resize', () =>
+		{
+			if (window.innerWidth >= 768)
+			{
+				setMobileDrawer(false);
+			}
+			if (window.innerWidth >= 1024)
+			{
+				showMobilePresetEditor(true);
+			}
+		});
+	</script>
+</body>
+</html>
