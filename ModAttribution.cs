@@ -1,217 +1,212 @@
+using BepInEx;
+using BepInEx.Bootstrap;
+using HarmonyLib;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using BepInEx.Bootstrap;
-using HarmonyLib;
+using System.Reflection;
 using UnityEngine;
-namespace LoadoutInjector
+
+namespace LoadoutInjector;
+
+
+
+public static class ModAttribution
 {
-    internal static class ModAttribution
-    {
-        internal const string Vanilla = "vanilla";
-        private const string LoaderGuid = "com.nikkorap.blueprinter";
-        private const string Unknown = "unknown";
-        private static HashSet<int> _vanillaMountIds;
-        private static Dictionary<string, int> _vanillaStationCounts;
-        private static string _codeModLabel;
-        private static bool _baselineTaken;
-        private static Dictionary<string, string> _bundleOwners;
-        internal static void ClearCache()
-        {
-            _bundleOwners = null;
-        }
-        internal static void CaptureBaseline(Encyclopedia instance)
-        {
-            if (_baselineTaken) return;
-            _baselineTaken = true;
-            _vanillaMountIds = new HashSet<int>();
-            foreach (var m in Resources.FindObjectsOfTypeAll<WeaponMount>())
-            {
-                if (m != null) _vanillaMountIds.Add(m.GetInstanceID());
-            }
-            _vanillaStationCounts = new Dictionary<string, int>(StringComparer.Ordinal);
-            if (instance?.aircraft != null)
-            {
-                foreach (var def in instance.aircraft)
-                {
-                    if (def?.unitPrefab == null) continue;
-                    var wm = def.unitPrefab.GetComponentInChildren<WeaponManager>(true);
-                    if (wm?.hardpointSets == null) continue;
-                    _vanillaStationCounts[AircraftKey(def)] = wm.hardpointSets.Length;
-                }
-            }
-            if (LoadoutInjectorPlugin.Cfg_DebugLogging?.Value == true)
-            {
-                LoadoutInjectorPlugin.ModLogger.LogInfo(
-                    $"[Attribution] Vanilla baseline: {_vanillaMountIds.Count} mounts, {_vanillaStationCounts.Count} aircraft.");
-            }
-        }
-        private static string AircraftKey(UnitDefinition def)
-        {
-            if (def == null) return "unknown";
-            if (!string.IsNullOrEmpty(def.jsonKey)) return def.jsonKey;
-            return string.IsNullOrEmpty(def.unitName) ? "unknown" : def.unitName;
-        }
-        private static Dictionary<string, string> BundleOwners()
-        {
-            if (_bundleOwners != null) return _bundleOwners;
-            if (Encyclopedia.i == null) return null;
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
-            {
-                foreach (var ab in AssetBundle.GetAllLoadedAssetBundles())
-                {
-                    if (ab == null || ab.isStreamedSceneAssetBundle) continue;
-                    string owner = OwnerLabel(ab.name);
-                    foreach (string assetPath in ab.GetAllAssetNames())
-                    {
-                        string stem = Path.GetFileNameWithoutExtension(assetPath);
-                        if (!string.IsNullOrEmpty(stem)) map[stem] = owner;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                if (LoadoutInjectorPlugin.Cfg_DebugLogging?.Value == true)
-                    LoadoutInjectorPlugin.ModLogger.LogWarning("[Attribution] Bundle scan deferred: " + ex.Message);
-                return null;
-            }
-            if (map.Count == 0) return null; 
-            _bundleOwners = map;
-            if (LoadoutInjectorPlugin.Cfg_DebugLogging?.Value == true)
-                LoadoutInjectorPlugin.ModLogger.LogInfo($"[Attribution] Indexed {map.Count} assets from loaded asset bundles.");
-            return _bundleOwners;
-        }
-        private static string OwnerLabel(string bundleName)
-        {
-            if (string.IsNullOrEmpty(bundleName)) return "unnamed bundle";
-            string guid = GuidForBundleName(bundleName);
-            return guid == null ? bundleName : guid + " (" + bundleName + ")";
-        }
-        private static string GuidForBundleName(string bundleName)
-        {
-            if (Chainloader.PluginInfos == null) return null;
-            string token = Simplify(bundleName);
-            if (token.Length < 4) return null;
-            var matches = new List<string>();
-            foreach (var pi in Chainloader.PluginInfos.Values)
-            {
-                if (pi?.Metadata == null) continue;
-                string dll = string.IsNullOrEmpty(pi.Location) ? "" : Simplify(Path.GetFileNameWithoutExtension(pi.Location));
-                string display = Simplify(pi.Metadata.Name);
-                bool hit = (dll.Length >= 4 && (dll.StartsWith(token, StringComparison.Ordinal) || token.StartsWith(dll, StringComparison.Ordinal)))
-                        || (display.Length >= 4 && (display.StartsWith(token, StringComparison.Ordinal) || token.StartsWith(display, StringComparison.Ordinal)));
-                if (hit && !matches.Contains(pi.Metadata.GUID)) matches.Add(pi.Metadata.GUID);
-            }
-            return matches.Count == 1 ? matches[0] : null;
-        }
-        private static string Simplify(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return "";
-            var sb = new System.Text.StringBuilder(s.Length);
-            foreach (char c in s)
-            {
-                if (c >= 'a' && c <= 'z') sb.Append(c);
-                else if (c >= 'A' && c <= 'Z') sb.Append(char.ToLowerInvariant(c));
-            }
-            return sb.ToString();
-        }
-        private static string CodeModLabel()
-        {
-            if (_codeModLabel != null) return _codeModLabel;
-            var owners = new List<string>();
-            foreach (var method in AccessTools.GetDeclaredMethods(typeof(Encyclopedia)).Where(m => m.Name == "AfterLoad"))
-            {
-                var info = Harmony.GetPatchInfo(method);
-                if (info == null) continue;
-                foreach (var p in (info.Prefixes ?? Enumerable.Empty<Patch>()).Concat(info.Postfixes ?? Enumerable.Empty<Patch>()))
-                {
-                    if (p.owner == LoadoutInjectorPlugin.PluginGuid || p.owner == LoaderGuid) continue;
-                    if (!owners.Contains(p.owner)) owners.Add(p.owner);
-                }
-            }
-            if (owners.Count == 0)
-                _codeModLabel = "modded(code)";
-            else if (owners.Count == 1)
-                _codeModLabel = Describe(owners[0]);
-            else
-                _codeModLabel = "modded(code; candidates: " + string.Join("|", owners.Select(Describe).ToArray()) + ")";
-            return _codeModLabel;
-        }
-        private static string Describe(string guid)
-        {
-            if (Chainloader.PluginInfos != null
-                && Chainloader.PluginInfos.TryGetValue(guid, out var pi)
-                && pi?.Metadata != null)
-            {
-                return guid + " (" + pi.Metadata.Name + ")";
-            }
-            return guid;
-        }
-        internal static string OwnerOf(WeaponMount mount)
-        {
-            if (mount == null) return Unknown;
-            var bundles = BundleOwners();
-            if (bundles != null && !string.IsNullOrEmpty(mount.name)
-                && bundles.TryGetValue(mount.name, out var bundleOwner))
-                return bundleOwner;
-            if (_vanillaMountIds != null && _vanillaMountIds.Contains(mount.GetInstanceID()))
-                return Vanilla;
-            if (_vanillaMountIds == null)
-                return Vanilla; 
-            return CodeModLabel();
-        }
-        internal static string OwnerOfStation(Aircraft aircraft, int stationIndex, HardpointSet hs)
-        {
-            string aircraftOwner = OwnerOfAircraft(aircraft);
-            if (aircraftOwner != null) return aircraftOwner;
-            if (hs != null && HasModCreatedHardpoint(hs)) return CodeModLabel();
-            string key = AircraftKey(aircraft?.definition);
-            if (_vanillaStationCounts != null
-                && _vanillaStationCounts.TryGetValue(key, out int vanillaCount)
-                && stationIndex >= vanillaCount)
-            {
-                return CodeModLabel();
-            }
-            return Vanilla;
-        }
-        private static string OwnerOfAircraft(Aircraft aircraft)
-        {
-            var bundles = BundleOwners();
-            if (bundles == null || aircraft == null) return null;
-            var def = aircraft.definition;
-            if (def != null)
-            {
-                if (!string.IsNullOrEmpty(def.name) && bundles.TryGetValue(def.name, out var byDef)) return byDef;
-                if (def.unitPrefab != null && bundles.TryGetValue(def.unitPrefab.name, out var byPrefab)) return byPrefab;
-            }
-            string raw = aircraft.gameObject.name;
-            if (raw.EndsWith("(Clone)", StringComparison.Ordinal)) raw = raw.Substring(0, raw.Length - 7);
-            return bundles.TryGetValue(raw, out var byGo) ? byGo : null;
-        }
-        internal static bool HasModCreatedHardpoint(HardpointSet hs)
-        {
-            if (hs?.hardpoints == null) return false;
-            foreach (var hp in hs.hardpoints)
-            {
-                var name = hp?.transform == null ? null : hp.transform.name;
-                if (IsGuidHardpointName(name)) return true;
-            }
-            return false;
-        }
-        private static bool IsGuidHardpointName(string name)
-        {
-            const string prefix = "Hardpoint_";
-            if (name == null || name.Length != prefix.Length + 8) return false;
-            if (!name.StartsWith(prefix, StringComparison.Ordinal)) return false;
-            for (int i = prefix.Length; i < name.Length; i++)
-            {
-                char c = name[i];
-                bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
-                if (!hex) return false;
-            }
-            return true;
-        }
-    }
+	public const string Vanilla = "vanilla";
+
+	private const string LoaderGuid = "com.nikkorap.blueprinter";
+
+	private static HashSet<int> vanillaMounts;
+
+	private static Dictionary<string, int> vanillaStationCounts;
+
+	private static Dictionary<string, string> bundleOwners;
+
+	private static string codeModLabel;
+
+	public static void ClearCache()
+	{
+		bundleOwners = null;
+	}
+
+	public static void CaptureBaseline(Encyclopedia encyclopedia)
+	{
+		if (vanillaMounts != null)
+		{
+			return;
+		}
+		vanillaMounts = new HashSet<int>(Resources.FindObjectsOfTypeAll<WeaponMount>().Select((WeaponMount mount) => mount.GetInstanceID()));
+		vanillaStationCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+		foreach (AircraftDefinition definition in encyclopedia.aircraft)
+		{
+			if (definition == null || definition.unitPrefab == null || GetDefinitionOwner(definition) != null)
+			{
+				continue;
+			}
+			WeaponManager weaponManager = definition.unitPrefab.GetComponentInChildren<WeaponManager>(includeInactive: true);
+			if (weaponManager != null && weaponManager.hardpointSets != null)
+			{
+				vanillaStationCounts[GetKey(definition)] = weaponManager.hardpointSets.Length;
+			}
+		}
+		if (LoadoutInjectorPlugin.DebugLogging.Value)
+		{
+			LoadoutInjectorPlugin.Log.LogInfo($"[Attribution] Vanilla baseline: {vanillaMounts.Count} mounts, {vanillaStationCounts.Count} aircraft.");
+		}
+	}
+
+	public static string OwnerOf(WeaponMount mount)
+	{
+		string owner = GetBundleOwner(mount.name);
+		if (owner != null)
+		{
+			return owner;
+		}
+		return (vanillaMounts == null || vanillaMounts.Contains(mount.GetInstanceID())) ? Vanilla : GetCodeModLabel();
+	}
+
+	public static string OwnerOfStation(Aircraft aircraft, int index, HardpointSet hardpointSet)
+	{
+		string owner = GetDefinitionOwner(aircraft.definition) ?? GetBundleOwner(StationJson.TrimClone(aircraft.gameObject.name));
+		if (owner != null)
+		{
+			return owner;
+		}
+		if (HasModdedHardpoint(hardpointSet))
+		{
+			return GetCodeModLabel();
+		}
+		if (vanillaStationCounts == null || (vanillaStationCounts.TryGetValue(GetKey(aircraft.definition), out var count) && index < count))
+		{
+			return Vanilla;
+		}
+		return GetCodeModLabel();
+	}
+
+	private static string GetKey(UnitDefinition definition)
+	{
+		if (definition == null)
+		{
+			return "unknown";
+		}
+		return string.IsNullOrEmpty(definition.jsonKey) ? (definition.unitName ?? "unknown") : definition.jsonKey;
+	}
+
+	private static string GetDefinitionOwner(UnitDefinition definition)
+	{
+		if (definition == null)
+		{
+			return null;
+		}
+		return GetBundleOwner(definition.jsonKey) ?? GetBundleOwner(definition.name) ?? ((definition.unitPrefab == null) ? null : GetBundleOwner(definition.unitPrefab.name));
+	}
+
+	private static string GetBundleOwner(string assetName)
+	{
+		
+		if (string.IsNullOrEmpty(assetName) || (bundleOwners == null && Encyclopedia.i == null))
+		{
+			return null;
+		}
+		bundleOwners = bundleOwners ?? ScanBundles();
+		return (bundleOwners != null && bundleOwners.TryGetValue(assetName, out var owner)) ? owner : null;
+	}
+
+	
+	private static Dictionary<string, string> ScanBundles()
+	{
+		Dictionary<string, string> owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		try
+		{
+			foreach (AssetBundle bundle in AssetBundle.GetAllLoadedAssetBundles())
+			{
+				if (bundle == null || bundle.isStreamedSceneAssetBundle)
+				{
+					continue;
+				}
+				string label = GetBundleLabel(bundle.name);
+				foreach (string assetPath in bundle.GetAllAssetNames())
+				{
+					owners[Path.GetFileNameWithoutExtension(assetPath)] = label;
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			if (LoadoutInjectorPlugin.DebugLogging.Value)
+			{
+				LoadoutInjectorPlugin.Log.LogWarning("[Attribution] Bundle scan deferred: " + ex.Message);
+			}
+			return null;
+		}
+		return (owners.Count == 0) ? null : owners;
+	}
+
+	
+	private static string GetBundleLabel(string bundleName)
+	{
+		if (string.IsNullOrEmpty(bundleName))
+		{
+			return "unnamed bundle";
+		}
+		string token = Simplify(bundleName);
+		List<string> guids = Chainloader.PluginInfos.Values.Where((PluginInfo plugin) => plugin?.Metadata != null && (SharesPrefix(token, Path.GetFileNameWithoutExtension(plugin.Location)) || SharesPrefix(token, plugin.Metadata.Name))).Select((PluginInfo plugin) => plugin.Metadata.GUID).Distinct().ToList();
+		return (guids.Count == 1) ? (guids[0] + " (" + bundleName + ")") : bundleName;
+	}
+
+	private static bool SharesPrefix(string token, string name)
+	{
+		name = Simplify(name);
+		return token.Length >= 4 && name.Length >= 4 && (name.StartsWith(token, StringComparison.Ordinal) || token.StartsWith(name, StringComparison.Ordinal));
+	}
+
+	private static string Simplify(string name)
+	{
+		return new string((name ?? "").ToLowerInvariant().Where((char c) => c >= 'a' && c <= 'z').ToArray());
+	}
+
+	
+	private static string GetCodeModLabel()
+	{
+		if (codeModLabel != null)
+		{
+			return codeModLabel;
+		}
+		List<string> owners = new List<string>();
+		foreach (MethodInfo method in AccessTools.GetDeclaredMethods(typeof(Encyclopedia)).Where((MethodInfo m) => m.Name == "AfterLoad"))
+		{
+			Patches patches = Harmony.GetPatchInfo(method);
+			if (patches != null)
+			{
+				owners.AddRange(patches.Prefixes.Concat(patches.Postfixes).Select((Patch patch) => patch.owner));
+			}
+		}
+		owners = owners.Distinct().Where((string guid) => guid != LoadoutInjectorPlugin.PluginGuid && guid != LoaderGuid).Select(Describe).ToList();
+		codeModLabel = owners.Count switch
+		{
+			0 => "modded(code)", 
+			1 => owners[0], 
+			_ => "modded(code; candidates: " + string.Join("|", owners) + ")", 
+		};
+		return codeModLabel;
+	}
+
+	private static string Describe(string guid)
+	{
+		return Chainloader.PluginInfos.TryGetValue(guid, out var plugin) ? (guid + " (" + plugin.Metadata.Name + ")") : guid;
+	}
+
+	
+	private static bool HasModdedHardpoint(HardpointSet hardpointSet)
+	{
+		return hardpointSet.hardpoints != null && hardpointSet.hardpoints.Exists((Hardpoint hardpoint) => hardpoint?.transform != null && IsGuidName(hardpoint.transform.name));
+	}
+
+	private static bool IsGuidName(string name)
+	{
+		const string prefix = "Hardpoint_";
+		return name.Length == prefix.Length + 8 && name.StartsWith(prefix, StringComparison.Ordinal) && name.Skip(prefix.Length).All(Uri.IsHexDigit);
+	}
 }
