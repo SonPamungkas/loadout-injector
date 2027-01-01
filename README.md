@@ -3,14 +3,13 @@
 Loadout Injector lets you decide what every weapon station on every aircraft in *Nuclear Option* can carry—and remembers your loadouts per aircraft so respawning takes one click.
 
 - Every station runs off a plain-text allow-list enforced across the hangar, saved presets, mission files, and AI aircraft.
-- Edit those lists right **in the hangar** (`SNAPSHOT`), **in your browser** (`loadout_interface.html`), or **by hand** in a text editor.
+- Edit those lists right **in the hangar** (`SNAPSHOT`), [**in your browser**](https://sonpamungkas.github.io/loadout-injector/), or **by hand** in a text editor.
 - Your last loadout saves automatically as `DEFAULT` every time you fly.
 
 ## Install
 
 1. Install **BepInEx 5** (`win_x64` Mono pack).
 2. Drop `LoadoutInjector.dll` into `Nuclear Option/BepInEx/plugins/`.
-3. Put `loadout_interface.html` wherever you like. It's optional and runs straight in your web browser.
 
 No other mods are required.
 
