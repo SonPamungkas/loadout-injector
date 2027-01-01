@@ -57,7 +57,7 @@ You'll find the **Loadout Presets** panel on the right side of the loadout scree
   - **Rename** and **Delete** work on your own presets (Delete asks to confirm first). Built-in presets can be edited but not deleted, so you can always get them back.
   - **Dump Vanilla** writes the game's built-in AI loadouts out as presets. **Watch out:** this overwrites any edits you made to those built-in presets. Your own custom presets are left untouched.
 
-## Editing in the Browser (`loadout_interface.html`)
+## [Editing in the Browser](https://sonpamungkas.github.io/loadout-injector/)
 
 https://github.com/user-attachments/assets/5aa08382-d8a6-4ddc-a50f-26387210ee96
 
